@@ -53,29 +53,26 @@ graph into a native CUDA graph.
 
 Please refer to @ref GPUTaskingcudaFlowCapturer for details.
 */
-class cudaFlowCapturer {
+class cudaFlowCapturer
+{
+    friend class cudaFlow;
+    friend class Executor;
 
-  friend class cudaFlow;
-  friend class Executor;
+    // created by user
+    struct External
+    {
+        cudaFlowGraph graph;
+    };
 
-  // created by user
-  struct External {
-    cudaFlowGraph graph;
-  };
-  
-  // created from cudaFlow
-  struct Internal {
-  };
+    // created from cudaFlow
+    struct Internal
+    { };
 
-  using handle_t = std::variant<External, Internal>;
+    using handle_t = std::variant<External, Internal>;
 
-  using Optimizer = std::variant<
-    cudaFlowRoundRobinOptimizer,
-    cudaFlowSequentialOptimizer,
-    cudaFlowLinearOptimizer
-  >;
+    using Optimizer = std::variant<cudaFlowRoundRobinOptimizer, cudaFlowSequentialOptimizer, cudaFlowLinearOptimizer>;
 
-  public:
+    public:
 
     /**
     @brief constructs a standalone cudaFlowCapturer
@@ -89,16 +86,16 @@ class cudaFlowCapturer {
     @brief destructs the cudaFlowCapturer
     */
     ~cudaFlowCapturer() = default;
-    
+
     /**
     @brief default move constructor
     */
     cudaFlowCapturer(cudaFlowCapturer&&) = default;
-    
+
     /**
     @brief default move assignment operator
     */
-    cudaFlowCapturer& operator = (cudaFlowCapturer&&) = default;
+    cudaFlowCapturer& operator=(cudaFlowCapturer&&) = default;
 
     /**
     @brief queries the emptiness of the graph
@@ -140,9 +137,7 @@ class cudaFlowCapturer {
     This methods applies a stream created by the flow to capture
     a sequence of CUDA operations defined in the callable.
     */
-    template <typename C, std::enable_if_t<
-      std::is_invocable_r_v<void, C, cudaStream_t>, void>* = nullptr
-    >
+    template<typename C, std::enable_if_t<std::is_invocable_r_v<void, C, cudaStream_t>, void>* = nullptr>
     cudaTask on(C&& callable);
 
     /**
@@ -151,9 +146,7 @@ class cudaFlowCapturer {
     The method is similar to cudaFlowCapturer::on but operates
     on an existing task.
     */
-    template <typename C, std::enable_if_t<
-      std::is_invocable_r_v<void, C, cudaStream_t>, void>* = nullptr
-    >
+    template<typename C, std::enable_if_t<std::is_invocable_r_v<void, C, cudaStream_t>, void>* = nullptr>
     void on(cudaTask task, C&& callable);
 
     /**
@@ -212,9 +205,7 @@ class cudaFlowCapturer {
     A copy task transfers <tt>num*sizeof(T)</tt> bytes of data from a source location
     to a target location. Direction can be arbitrary among CPUs and GPUs.
     */
-    template <typename T,
-      std::enable_if_t<!std::is_same_v<T, void>, void>* = nullptr
-    >
+    template<typename T, std::enable_if_t<!std::is_same_v<T, void>, void>* = nullptr>
     cudaTask copy(T* tgt, const T* src, size_t num);
 
     /**
@@ -223,9 +214,7 @@ class cudaFlowCapturer {
     The method is similar to cudaFlowCapturer::copy but operates on
     an existing task.
     */
-    template <typename T,
-      std::enable_if_t<!std::is_same_v<T, void>, void>* = nullptr
-    >
+    template<typename T, std::enable_if_t<!std::is_same_v<T, void>, void>* = nullptr>
     void copy(cudaTask task, T* tgt, const T* src, size_t num);
 
     /**
@@ -263,7 +252,7 @@ class cudaFlowCapturer {
 
     @return cudaTask handle
     */
-    template <typename F, typename... ArgsT>
+    template<typename F, typename... ArgsT>
     cudaTask kernel(dim3 g, dim3 b, size_t s, F f, ArgsT&&... args);
 
     /**
@@ -272,10 +261,8 @@ class cudaFlowCapturer {
     The method is similar to cudaFlowCapturer::kernel but operates on
     an existing task.
     */
-    template <typename F, typename... ArgsT>
-    void kernel(
-      cudaTask task, dim3 g, dim3 b, size_t s, F f, ArgsT&&... args
-    );
+    template<typename F, typename... ArgsT>
+    void kernel(cudaTask task, dim3 g, dim3 b, size_t s, F f, ArgsT&&... args);
 
     // ------------------------------------------------------------------------
     // generic algorithms
@@ -288,7 +275,7 @@ class cudaFlowCapturer {
 
     @param c callable to run by a single kernel thread
     */
-    template <typename C>
+    template<typename C>
     cudaTask single_task(C c);
 
     /**
@@ -297,7 +284,7 @@ class cudaFlowCapturer {
     This method is similar to cudaFlowCapturer::single_task but operates
     on an existing task.
     */
-    template <typename C>
+    template<typename C>
     void single_task(cudaTask task, C c);
 
     /**
@@ -321,7 +308,7 @@ class cudaFlowCapturer {
     }
     @endcode
     */
-    template <typename I, typename C>
+    template<typename I, typename C>
     cudaTask for_each(I first, I last, C callable);
 
     /**
@@ -330,7 +317,7 @@ class cudaFlowCapturer {
     This method is similar to cudaFlowCapturer::for_each but operates
     on an existing task.
     */
-    template <typename I, typename C>
+    template<typename I, typename C>
     void for_each(cudaTask task, I first, I last, C callable);
 
     /**
@@ -361,7 +348,7 @@ class cudaFlowCapturer {
     }
     @endcode
     */
-    template <typename I, typename C>
+    template<typename I, typename C>
     cudaTask for_each_index(I first, I last, I step, C callable);
 
     /**
@@ -370,10 +357,8 @@ class cudaFlowCapturer {
     This method is similar to cudaFlowCapturer::for_each_index but operates
     on an existing task.
     */
-    template <typename I, typename C>
-    void for_each_index(
-      cudaTask task, I first, I last, I step, C callable
-    );
+    template<typename I, typename C>
+    void for_each_index(cudaTask task, I first, I last, I step, C callable);
 
     /**
     @brief captures a kernel that transforms an input range to an output range
@@ -397,7 +382,7 @@ class cudaFlowCapturer {
     }
     @endcode
     */
-    template <typename I, typename O, typename C>
+    template<typename I, typename O, typename C>
     cudaTask transform(I first, I last, O output, C op);
 
     /**
@@ -406,7 +391,7 @@ class cudaFlowCapturer {
     This method is similar to cudaFlowCapturer::transform but operates
     on an existing task.
     */
-    template <typename I, typename O, typename C>
+    template<typename I, typename O, typename C>
     void transform(cudaTask task, I first, I last, O output, C op);
 
     /**
@@ -434,7 +419,7 @@ class cudaFlowCapturer {
     }
     @endcode
     */
-    template <typename I1, typename I2, typename O, typename C>
+    template<typename I1, typename I2, typename O, typename C>
     cudaTask transform(I1 first1, I1 last1, I2 first2, O output, C op);
 
     /**
@@ -443,15 +428,13 @@ class cudaFlowCapturer {
     This method is similar to cudaFlowCapturer::transform but operates
     on an existing task.
     */
-    template <typename I1, typename I2, typename O, typename C>
-    void transform(
-      cudaTask task, I1 first1, I1 last1, I2 first2, O output, C op
-    );
+    template<typename I1, typename I2, typename O, typename C>
+    void transform(cudaTask task, I1 first1, I1 last1, I2 first2, O output, C op);
 
     // ------------------------------------------------------------------------
     // Capturing methods
     // ------------------------------------------------------------------------
-    
+
     /**
     @brief selects a different optimization algorithm
 
@@ -472,9 +455,9 @@ class cudaFlowCapturer {
     algorithm with four streams to transform a user-level graph into
     a native CUDA graph.
     */
-    template <typename OPT, typename... ArgsT>
+    template<typename OPT, typename... ArgsT>
     void make_optimizer(ArgsT&&... args);
-    
+
     /**
     @brief captures the cudaFlow and turns it into a CUDA Graph
     */
@@ -497,7 +480,7 @@ class cudaFlowCapturer {
     but update node parameters.
     */
     void run(cudaStream_t stream);
-    
+
     /**
     @brief acquires a reference to the underlying CUDA graph
     */
@@ -508,7 +491,7 @@ class cudaFlowCapturer {
     */
     cudaGraphExec instantiate();
 
-  private:
+    private:
 
     cudaFlowGraph _cfg;
 
@@ -517,113 +500,87 @@ class cudaFlowCapturer {
 
 // Function: empty
 inline bool cudaFlowCapturer::empty() const {
-  return _cfg.empty();
+    return _cfg.empty();
 }
 
 // Function: num_tasks
 inline size_t cudaFlowCapturer::num_tasks() const {
-  return _cfg._nodes.size();
+    return _cfg._nodes.size();
 }
 
 // Procedure: clear
 inline void cudaFlowCapturer::clear() {
-  _cfg.clear();
+    _cfg.clear();
 }
 
 // Procedure: dump
 inline void cudaFlowCapturer::dump(std::ostream& os) const {
-  _cfg.dump(os, nullptr, "");
+    _cfg.dump(os, nullptr, "");
 }
 
 // Procedure: dump_native_graph
 inline void cudaFlowCapturer::dump_native_graph(std::ostream& os) const {
-  cuda_dump_graph(os, _cfg._native_handle);
+    cuda_dump_graph(os, _cfg._native_handle);
 }
 
 // Function: capture
-template <typename C, std::enable_if_t<
-  std::is_invocable_r_v<void, C, cudaStream_t>, void>*
->
+template<typename C, std::enable_if_t<std::is_invocable_r_v<void, C, cudaStream_t>, void>*>
 cudaTask cudaFlowCapturer::on(C&& callable) {
-  auto node = _cfg.emplace_back(_cfg,
-    std::in_place_type_t<cudaFlowNode::Capture>{}, std::forward<C>(callable)
-  );
-  return cudaTask(node);
+    auto node = _cfg.emplace_back(_cfg, std::in_place_type_t<cudaFlowNode::Capture>{}, std::forward<C>(callable));
+    return cudaTask(node);
 }
 
 // Function: noop
 inline cudaTask cudaFlowCapturer::noop() {
-  return on([](cudaStream_t){});
+    return on([](cudaStream_t) {});
 }
 
 
 // Function: memcpy
-inline cudaTask cudaFlowCapturer::memcpy(
-  void* dst, const void* src, size_t count
-) {
-  return on([dst, src, count] (cudaStream_t stream) mutable {
-    TF_CHECK_CUDA(
-      cudaMemcpyAsync(dst, src, count, cudaMemcpyDefault, stream),
-      "failed to capture memcpy"
-    );
-  });
+inline cudaTask cudaFlowCapturer::memcpy(void* dst, const void* src, size_t count) {
+    return on([dst, src, count](cudaStream_t stream) mutable {
+        TF_CHECK_CUDA(cudaMemcpyAsync(dst, src, count, cudaMemcpyDefault, stream), "failed to capture memcpy");
+    });
 }
 
 // Function: copy
-template <typename T, std::enable_if_t<!std::is_same_v<T, void>, void>*>
+template<typename T, std::enable_if_t<!std::is_same_v<T, void>, void>*>
 cudaTask cudaFlowCapturer::copy(T* tgt, const T* src, size_t num) {
-  return on([tgt, src, num] (cudaStream_t stream) mutable {
-    TF_CHECK_CUDA(
-      cudaMemcpyAsync(tgt, src, sizeof(T)*num, cudaMemcpyDefault, stream),
-      "failed to capture copy"
-    );
-  });
+    return on([tgt, src, num](cudaStream_t stream) mutable {
+        TF_CHECK_CUDA(cudaMemcpyAsync(tgt, src, sizeof(T) * num, cudaMemcpyDefault, stream), "failed to capture copy");
+    });
 }
 
 // Function: memset
 inline cudaTask cudaFlowCapturer::memset(void* ptr, int v, size_t n) {
-  return on([ptr, v, n] (cudaStream_t stream) mutable {
-    TF_CHECK_CUDA(
-      cudaMemsetAsync(ptr, v, n, stream), "failed to capture memset"
-    );
-  });
+    return on([ptr, v, n](cudaStream_t stream) mutable { TF_CHECK_CUDA(cudaMemsetAsync(ptr, v, n, stream), "failed to capture memset"); });
 }
 
 // Function: kernel
-template <typename F, typename... ArgsT>
-cudaTask cudaFlowCapturer::kernel(
-  dim3 g, dim3 b, size_t s, F f, ArgsT&&... args
-) {
-  return on([g, b, s, f, args...] (cudaStream_t stream) mutable {
-    f<<<g, b, s, stream>>>(args...);
-  });
+template<typename F, typename... ArgsT>
+cudaTask cudaFlowCapturer::kernel(dim3 g, dim3 b, size_t s, F f, ArgsT&&... args) {
+    return on([g, b, s, f, args...](cudaStream_t stream) mutable { f<<<g, b, s, stream>>>(args...); });
 }
 
 // Function: make_optimizer
-template <typename OPT, typename ...ArgsT>
+template<typename OPT, typename... ArgsT>
 void cudaFlowCapturer::make_optimizer(ArgsT&&... args) {
-  return _optimizer.emplace<OPT>(std::forward<ArgsT>(args)...);
+    return _optimizer.emplace<OPT>(std::forward<ArgsT>(args)...);
 }
 
 // Function: capture
 inline cudaGraph_t cudaFlowCapturer::capture() {
-  return std::visit(
-    [this](auto&& opt){ return opt._optimize(_cfg); }, _optimizer
-  );
+    return std::visit([this](auto&& opt) { return opt._optimize(_cfg); }, _optimizer);
 }
 
 // Function: instantiate
 inline cudaGraphExec cudaFlowCapturer::instantiate() {
+    _cfg._native_handle.reset(capture());
 
-  _cfg._native_handle.reset(capture());
+    cudaGraphExec_t exec;
+    TF_CHECK_CUDA(cudaGraphInstantiate(&exec, _cfg._native_handle, nullptr, nullptr, 0), "failed to create an executable graph");
 
-  cudaGraphExec_t exec;
-  TF_CHECK_CUDA(
-    cudaGraphInstantiate(&exec, _cfg._native_handle, nullptr, nullptr, 0),
-    "failed to create an executable graph"
-  );
-
-  return cudaGraphExec(exec);
+    return cudaGraphExec(exec);
 }
 
 //// Procedure: run
@@ -654,7 +611,7 @@ inline cudaGraphExec cudaFlowCapturer::instantiate() {
 
 // Function: native_graph
 inline cudaGraph_t cudaFlowCapturer::native_graph() {
-  return _cfg._native_handle;
+    return _cfg._native_handle;
 }
 
 //// Function: on
@@ -728,5 +685,4 @@ inline cudaGraph_t cudaFlowCapturer::native_graph() {
 //
 
 
-}  // end of namespace tf -----------------------------------------------------
-
+}  // namespace tf

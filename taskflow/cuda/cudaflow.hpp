@@ -1,9 +1,9 @@
 #pragma once
 
 #include "../taskflow.hpp"
+#include "algorithm/single_task.hpp"
 #include "cuda_graph.hpp"
 #include "cuda_graph_exec.hpp"
-#include "algorithm/single_task.hpp"
 
 /**
 @file taskflow/cuda/cudaflow.hpp
@@ -22,6 +22,4 @@ using cudaGraph = cudaGraphBase<cudaGraphCreator, cudaGraphDeleter>;
 */
 using cudaGraphExec = cudaGraphExecBase<cudaGraphExecCreator, cudaGraphExecDeleter>;
 
-}  // end of namespace tf -----------------------------------------------------
-
-
+}  // namespace tf

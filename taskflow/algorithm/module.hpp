@@ -11,14 +11,14 @@ namespace tf {
 
 // ----------------------------------------------------------------------------
 
-template <GraphLike T>
+template<GraphLike T>
 auto Algorithm::make_module_task(T& target) {
-  return [&graph=retrieve_graph(target)](tf::Runtime& rt){
-    if(graph.empty()) {
-      return;
-    }
-    rt._executor._schedule_graph(rt._worker, graph, rt._node->_topology, rt._node);
-  };
+    return [&graph = retrieve_graph(target)](tf::Runtime& rt) {
+        if (graph.empty()) {
+            return;
+        }
+        rt._executor._schedule_graph(rt._worker, graph, rt._node->_topology, rt._node);
+    };
 }
 
 // ----------------------------------------------------------------------------
@@ -70,12 +70,9 @@ tf::Task m1 = taskflow1.emplace(tf::make_module_task(taskflow2));
 Users are responsible for ensuring that the given target remains valid throughout its execution. 
 The executor does not assume ownership of the target object.
 */
-template <GraphLike T>
+template<GraphLike T>
 auto make_module_task(T& target) {
-  return Algorithm::make_module_task(target);
+    return Algorithm::make_module_task(target);
 }
 
-}  // end of namespact tf -----------------------------------------------------
-
-
-
+}  // namespace tf

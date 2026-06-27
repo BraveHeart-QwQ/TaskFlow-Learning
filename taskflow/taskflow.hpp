@@ -1,10 +1,10 @@
 #pragma once
 
+#include "algorithm/algorithm.hpp"
+#include "core/async.hpp"
 #include "core/executor.hpp"
 #include "core/runtime.hpp"
-#include "core/async.hpp"
 #include "core/task_group.hpp"
-#include "algorithm/algorithm.hpp"
 
 /**
 @dir taskflow
@@ -32,7 +32,6 @@
 */
 
 
-
 /**
 @def TF_VERSION 
 
@@ -51,22 +50,21 @@ and a patch number:
 
 @brief major version of %Taskflow, which is equal to `TF_VERSION/100000`
 */
-#define TF_MAJOR_VERSION TF_VERSION/100000
+#define TF_MAJOR_VERSION TF_VERSION / 100000
 
 /**
 @def TF_MINOR_VERSION
 
 @brief minor version of %Taskflow, which is equal to `TF_VERSION / 100 % 1000`
 */
-#define TF_MINOR_VERSION TF_VERSION/100%1000
+#define TF_MINOR_VERSION TF_VERSION / 100 % 1000
 
 /**
 @def TF_PATCH_VERSION
 
 @brief patch version of %Taskflow, which is equal to `TF_VERSION % 100`
 */
-#define TF_PATCH_VERSION TF_VERSION%100
-
+#define TF_PATCH_VERSION TF_VERSION % 100
 
 
 /**
@@ -86,10 +84,8 @@ namespace detail { }
 Release notes are available here: https://taskflow.github.io/taskflow/Releases.html
 */
 constexpr const char* version() {
-  return "4.1.0";
+    return "4.1.0";
 }
 
 
-}  // end of namespace tf -----------------------------------------------------
-
-
+}  // namespace tf

@@ -89,101 +89,96 @@ for typical W << N.
       The output range must not overlap either input range.
       Both input iterators must be random-access iterators.
 */
-template <typename B1, typename E1, typename B2, typename E2, typename O, typename C>
+template<typename B1, typename E1, typename B2, typename E2, typename O, typename C>
 auto make_merge_task(B1 first1, E1 last1, B2 first2, E2 last2, C cmp, O d_first) {
+    using B1_t = std::decay_t<std::unwrap_ref_decay_t<B1>>;
+    using E1_t = std::decay_t<std::unwrap_ref_decay_t<E1>>;
+    using B2_t = std::decay_t<std::unwrap_ref_decay_t<B2>>;
+    using E2_t = std::decay_t<std::unwrap_ref_decay_t<E2>>;
+    using O_t  = std::decay_t<std::unwrap_ref_decay_t<O>>;
 
-  using B1_t = std::decay_t<std::unwrap_ref_decay_t<B1>>;
-  using E1_t = std::decay_t<std::unwrap_ref_decay_t<E1>>;
-  using B2_t = std::decay_t<std::unwrap_ref_decay_t<B2>>;
-  using E2_t = std::decay_t<std::unwrap_ref_decay_t<E2>>;
-  using O_t  = std::decay_t<std::unwrap_ref_decay_t<O>>;
+    return [=](Runtime& rt) mutable {
+        B1_t beg1  = first1;
+        E1_t end1  = last1;
+        B2_t beg2  = first2;
+        E2_t end2  = last2;
+        O_t  d_beg = d_first;
 
-  return [=](Runtime& rt) mutable {
+        size_t n = static_cast<size_t>(std::distance(beg1, end1));
+        size_t m = static_cast<size_t>(std::distance(beg2, end2));
+        size_t N = n + m;
+        size_t W = rt.executor().num_workers();
 
-    B1_t beg1  = first1;
-    E1_t end1  = last1;
-    B2_t beg2  = first2;
-    E2_t end2  = last2;
-    O_t  d_beg = d_first;
-
-    size_t n = static_cast<size_t>(std::distance(beg1, end1));
-    size_t m = static_cast<size_t>(std::distance(beg2, end2));
-    size_t N = n + m;
-    size_t W = rt.executor().num_workers();
-
-    if(N == 0) {
-      return;
-    }
-
-    // sequential fallback for single worker or small N
-    if(W <= 1 || N <= W) {
-      std::merge(beg1, end1, beg2, end2, d_beg, cmp);
-      return;
-    }
-
-    // co_rank: binary search for the unique split point i in [low, high)
-    // such that taking i elements from seq1 and (rank-i) from seq2 gives
-    // exactly the rank smallest merged elements.
-    //
-    // Invariant: seq2[j-1] <= seq1[i] means i is not too large (high = i),
-    //            otherwise i is too small (low = i+1).
-    //
-    // Guard: when j==0, skip the seq2[j-1] dereference (would be seq2[-1])
-    // and always increase low — if seq2 contributes nothing, i must grow.
-    //
-    // Captured by value so the lambda is safe to copy into async tasks.
-    auto co_rank = [=](size_t rank) -> std::pair<size_t, size_t> {
-      size_t low  = (rank > m) ? rank - m : 0;
-      size_t high = (std::min)(n, rank);
-
-      while(low < high) {
-        size_t i = low + (high - low) / 2;
-        size_t j = rank - i;
-
-        if(j == 0 || !cmp(*std::next(beg2, j - 1), *std::next(beg1, i))) {
-          low = i + 1;  // seq1[i] <= seq2[j-1]: i is too small, take more from seq1
-        } else {
-          high = i;     // seq1[i] >  seq2[j-1]: i is too large
+        if (N == 0) {
+            return;
         }
-      }
-      return {low, rank - low};
+
+        // sequential fallback for single worker or small N
+        if (W <= 1 || N <= W) {
+            std::merge(beg1, end1, beg2, end2, d_beg, cmp);
+            return;
+        }
+
+        // co_rank: binary search for the unique split point i in [low, high)
+        // such that taking i elements from seq1 and (rank-i) from seq2 gives
+        // exactly the rank smallest merged elements.
+        //
+        // Invariant: seq2[j-1] <= seq1[i] means i is not too large (high = i),
+        //            otherwise i is too small (low = i+1).
+        //
+        // Guard: when j==0, skip the seq2[j-1] dereference (would be seq2[-1])
+        // and always increase low — if seq2 contributes nothing, i must grow.
+        //
+        // Captured by value so the lambda is safe to copy into async tasks.
+        auto co_rank = [=](size_t rank) -> std::pair<size_t, size_t> {
+            size_t low  = (rank > m) ? rank - m : 0;
+            size_t high = (std::min)(n, rank);
+
+            while (low < high) {
+                size_t i = low + (high - low) / 2;
+                size_t j = rank - i;
+
+                if (j == 0 || !cmp(*std::next(beg2, j - 1), *std::next(beg1, i))) {
+                    low = i + 1;  // seq1[i] <= seq2[j-1]: i is too small, take more from seq1
+                } else {
+                    high = i;  // seq1[i] >  seq2[j-1]: i is too large
+                }
+            }
+            return {low, rank - low};
+        };
+
+        // merge_chunk: given an output range [part_b, part_e), use co_rank to
+        // find the corresponding input sub-ranges and merge them independently.
+        // Captured by value so it is safe to copy into rt.silent_async tasks —
+        // all iterators and the co_rank callable are value-copied, no dangling
+        // references to the outer stack frame.
+        auto merge_chunk = [=](size_t part_b, size_t part_e) {
+            auto [i_beg, j_beg] = co_rank(part_b);
+            auto [i_end, j_end] = co_rank(part_e);
+            std::merge(
+                std::next(beg1, i_beg), std::next(beg1, i_end), std::next(beg2, j_beg), std::next(beg2, j_end), std::next(d_beg, part_b), cmp
+            );
+        };
+
+        // static equal partition: W chunks, one per worker.
+        // Each chunk boundary costs 2 co_rank calls O(log N) — smaller chunks
+        // would add overhead with no load-balancing benefit since std::merge
+        // always costs O(K) for a chunk of size K regardless of data.
+        size_t chunk_size = (N + W - 1) / W;
+
+        for (size_t w = 0; w < W; w++) {
+            size_t curr_b = w * chunk_size;
+            if (curr_b >= N) {
+                break;
+            }
+            size_t curr_e = (std::min)(curr_b + chunk_size, N);
+            if (w + 1 == W) {
+                merge_chunk(curr_b, curr_e);  // last worker runs inline
+            } else {
+                rt.silent_async([=]() { merge_chunk(curr_b, curr_e); });
+            }
+        }
     };
-
-    // merge_chunk: given an output range [part_b, part_e), use co_rank to
-    // find the corresponding input sub-ranges and merge them independently.
-    // Captured by value so it is safe to copy into rt.silent_async tasks —
-    // all iterators and the co_rank callable are value-copied, no dangling
-    // references to the outer stack frame.
-    auto merge_chunk = [=](size_t part_b, size_t part_e) {
-      auto [i_beg, j_beg] = co_rank(part_b);
-      auto [i_end, j_end] = co_rank(part_e);
-      std::merge(
-        std::next(beg1, i_beg), std::next(beg1, i_end),
-        std::next(beg2, j_beg), std::next(beg2, j_end),
-        std::next(d_beg, part_b),
-        cmp
-      );
-    };
-
-    // static equal partition: W chunks, one per worker.
-    // Each chunk boundary costs 2 co_rank calls O(log N) — smaller chunks
-    // would add overhead with no load-balancing benefit since std::merge
-    // always costs O(K) for a chunk of size K regardless of data.
-    size_t chunk_size = (N + W - 1) / W;
-
-    for(size_t w = 0; w < W; w++) {
-      size_t curr_b = w * chunk_size;
-      if(curr_b >= N) {
-        break;
-      }
-      size_t curr_e = (std::min)(curr_b + chunk_size, N);
-      if(w + 1 == W) {
-        merge_chunk(curr_b, curr_e);  // last worker runs inline
-      } else {
-        rt.silent_async([=]() { merge_chunk(curr_b, curr_e); });
-      }
-    }
-  };
 }
 
 // ----------------------------------------------------------------------------
@@ -193,22 +188,17 @@ auto make_merge_task(B1 first1, E1 last1, B2 first2, E2 last2, C cmp, O d_first)
 /**
 @private
 */
-template <typename B1, typename E1, typename B2, typename E2, typename O>
+template<typename B1, typename E1, typename B2, typename E2, typename O>
 Task FlowBuilder::merge(B1 first1, E1 last1, B2 first2, E2 last2, O d_first) {
-  return emplace(make_merge_task(
-    first1, last1, first2, last2, std::less<>{}, d_first
-  ));
+    return emplace(make_merge_task(first1, last1, first2, last2, std::less<>{}, d_first));
 }
 
 /**
 @private
 */
-template <typename B1, typename E1, typename B2, typename E2,
-          typename O, typename C>
+template<typename B1, typename E1, typename B2, typename E2, typename O, typename C>
 Task FlowBuilder::merge(B1 first1, E1 last1, B2 first2, E2 last2, O d_first, C cmp) {
-  return emplace(make_merge_task(
-    first1, last1, first2, last2, cmp, d_first
-  ));
+    return emplace(make_merge_task(first1, last1, first2, last2, cmp, d_first));
 }
 
 }  // namespace tf

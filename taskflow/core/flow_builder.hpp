@@ -1,7 +1,7 @@
 #pragma once
 
-#include "task.hpp"
 #include "../algorithm/partitioner.hpp"
+#include "task.hpp"
 
 /**
 @file flow_builder.hpp
@@ -19,18 +19,18 @@ The class provides essential methods to construct a task dependency graph
 from which tf::Taskflow and tf::Subflow are derived.
 
 */
-class FlowBuilder {
+class FlowBuilder
+{
+    friend class Executor;
 
-  friend class Executor;
+    public:
 
-  public:
-
-  /**
+    /**
   @brief constructs a flow builder with a graph
   */
-  FlowBuilder(Graph& graph);
+    FlowBuilder(Graph& graph);
 
-  /**
+    /**
   @brief creates a static task
 
   @tparam C callable type satisfying tf::StaticTaskLike
@@ -48,10 +48,10 @@ class FlowBuilder {
   @note
   Please refer to @ref StaticTasking for details.
   */
-  template <StaticTaskLike C>
-  Task emplace(C&& callable);
-  
-  /**
+    template<StaticTaskLike C>
+    Task emplace(C&& callable);
+
+    /**
   @brief creates a runtime task
 
   @tparam C callable type satisfying tf::RuntimeTaskLike
@@ -69,10 +69,10 @@ class FlowBuilder {
   @note
   Please refer to @ref RuntimeTasking for details.
   */
-  template <RuntimeTaskLike C>
-  Task emplace(C&& callable);
+    template<RuntimeTaskLike C>
+    Task emplace(C&& callable);
 
-  /**
+    /**
   @brief creates a dynamic task
 
   @tparam C callable type satisfying tf::SubflowTaskLike
@@ -94,10 +94,10 @@ class FlowBuilder {
   @note
   Please refer to @ref SubflowTasking for details.
   */
-  template <SubflowTaskLike C>
-  Task emplace(C&& callable);
+    template<SubflowTaskLike C>
+    Task emplace(C&& callable);
 
-  /**
+    /**
   @brief creates a condition task
 
   @tparam C callable type satisfying tf::ConditionTaskLike
@@ -127,10 +127,10 @@ class FlowBuilder {
   @note
   Please refer to @ref ConditionalTasking for details.
   */
-  template <ConditionTaskLike C>
-  Task emplace(C&& callable);
+    template<ConditionTaskLike C>
+    Task emplace(C&& callable);
 
-  /**
+    /**
   @brief creates a multi-condition task
 
   @tparam C callable type satisfying tf::MultiConditionTaskLike
@@ -161,10 +161,10 @@ class FlowBuilder {
   @note
   Please refer to @ref ConditionalTasking for details.
   */
-  template <MultiConditionTaskLike C>
-  Task emplace(C&& callable);
+    template<MultiConditionTaskLike C>
+    Task emplace(C&& callable);
 
-  /**
+    /**
   @brief creates multiple tasks from a list of callable objects
 
   @tparam C callable types
@@ -188,10 +188,11 @@ class FlowBuilder {
   );
   @endcode
   */
-  template <typename... C> requires (sizeof...(C) > 1)
-  auto emplace(C&&... callables);
+    template<typename... C>
+    requires (sizeof...(C) > 1)
+    auto emplace(C&&... callables);
 
-  /**
+    /**
   @brief removes a task from a taskflow
 
   @param task task to remove
@@ -211,9 +212,9 @@ class FlowBuilder {
   taskflow.erase(A);
   @endcode
   */
-  void erase(Task task);
+    void erase(Task task);
 
-  /**
+    /**
   @brief creates a module task for the target object
 
   @tparam T type satisfying tf::GraphLike
@@ -276,10 +277,10 @@ class FlowBuilder {
   @note
   Please refer to @ref ComposableTasking for details.
   */
-  template <GraphLike T>
-  Task composed_of(T& object);
-  
-  /**
+    template<GraphLike T>
+    Task composed_of(T& object);
+
+    /**
   @brief creates a module task from a graph by taking over its ownership
   
   @param graph the graph to adopt (moved into the task)
@@ -300,9 +301,9 @@ class FlowBuilder {
   
   @note Please refer to @ref ComposableTasking for details.
   */
-  Task adopt(Graph&& graph);
+    Task adopt(Graph&& graph);
 
-  /**
+    /**
   @brief creates a placeholder task
 
   @return a tf::Task handle
@@ -326,9 +327,9 @@ class FlowBuilder {
   assert(task.empty() == false && task.has_work() == false);
   @endcode
   */
-  Task placeholder();
+    Task placeholder();
 
-  /**
+    /**
   @brief adds adjacent dependency links to a linear list of tasks
 
   @param tasks a vector of tasks
@@ -345,9 +346,9 @@ class FlowBuilder {
   @endcode
 
   */
-  void linearize(std::vector<Task>& tasks);
+    void linearize(std::vector<Task>& tasks);
 
-  /**
+    /**
   @brief adds adjacent dependency links to a linear list of tasks
 
   @param tasks an initializer list of tasks
@@ -362,14 +363,14 @@ class FlowBuilder {
   taskflow.linearize({A, B, C, D});  // A->B->C->D
   @endcode
   */
-  void linearize(std::initializer_list<Task> tasks);
+    void linearize(std::initializer_list<Task> tasks);
 
 
-  // ------------------------------------------------------------------------
-  // parallel iterations
-  // ------------------------------------------------------------------------
+    // ------------------------------------------------------------------------
+    // parallel iterations
+    // ------------------------------------------------------------------------
 
-  /**
+    /**
   @brief constructs an STL-styled parallel-for task
 
   @tparam B beginning iterator type
@@ -401,10 +402,10 @@ class FlowBuilder {
   @note
   Please refer to @ref ParallelIterations for details.
   */
-  template <typename B, typename E, typename C, PartitionerLike P = DefaultPartitioner>
-  Task for_each(B first, E last, C callable, P part = P());
-  
-  /**
+    template<typename B, typename E, typename C, PartitionerLike P = DefaultPartitioner>
+    Task for_each(B first, E last, C callable, P part = P());
+
+    /**
   @brief constructs an index-based parallel-for task 
 
   @tparam B beginning index type (must be integral)
@@ -443,10 +444,10 @@ class FlowBuilder {
   @note
   Please refer to @ref ParallelIterations for details.
   */
-  template <typename B, typename E, typename S, typename C, PartitionerLike P = DefaultPartitioner>
-  Task for_each_index(B first, E last, S step, C callable, P part = P());
+    template<typename B, typename E, typename S, typename C, PartitionerLike P = DefaultPartitioner>
+    Task for_each_index(B first, E last, S step, C callable, P part = P());
 
-  /**
+    /**
   @brief constructs a parallel-for task over a one- or multi-dimensional index range
 
   @tparam R type satisfying tf::IndexRangesLike (i.e., tf::IndexRanges<T, N>);
@@ -562,14 +563,14 @@ class FlowBuilder {
   @note
   Please refer to @ref ParallelIterations for details.
   */
-  template <IndexRangesLike R, typename C, PartitionerLike P = DefaultPartitioner>
-  Task for_each_by_index(R range, C callable, P part = P());
+    template<IndexRangesLike R, typename C, PartitionerLike P = DefaultPartitioner>
+    Task for_each_by_index(R range, C callable, P part = P());
 
-  // ------------------------------------------------------------------------
-  // transform
-  // ------------------------------------------------------------------------
+    // ------------------------------------------------------------------------
+    // transform
+    // ------------------------------------------------------------------------
 
-  /**
+    /**
   @brief constructs a parallel-transform task
 
   @tparam B beginning input iterator type
@@ -603,11 +604,10 @@ class FlowBuilder {
   @note
   Please refer to @ref ParallelTransforms for details.
   */
-  template <typename B, typename E, typename O, typename C,
-            PartitionerLike P = DefaultPartitioner>
-  Task transform(B first1, E last1, O d_first, C c, P part = P());
-  
-  /**
+    template<typename B, typename E, typename O, typename C, PartitionerLike P = DefaultPartitioner>
+    Task transform(B first1, E last1, O d_first, C c, P part = P());
+
+    /**
   @brief constructs a parallel-transform task
 
   @tparam B1 beginning input iterator type for the first input range
@@ -643,16 +643,15 @@ class FlowBuilder {
   @note
   Please refer to @ref ParallelTransforms for details.
   */
-  template <typename B1, typename E1, typename B2, typename O, typename C,
-            PartitionerLike P = DefaultPartitioner>
-  requires (!PartitionerLike<std::decay_t<C>>)
-  Task transform(B1 first1, E1 last1, B2 first2, O d_first, C c, P part = P());
-  
-  // ------------------------------------------------------------------------
-  // reduction
-  // ------------------------------------------------------------------------
+    template<typename B1, typename E1, typename B2, typename O, typename C, PartitionerLike P = DefaultPartitioner>
+    requires (!PartitionerLike<std::decay_t<C>>)
+    Task transform(B1 first1, E1 last1, B2 first2, O d_first, C c, P part = P());
 
-  /**
+    // ------------------------------------------------------------------------
+    // reduction
+    // ------------------------------------------------------------------------
+
+    /**
   @brief constructs an STL-styled parallel-reduction task
 
   @tparam B beginning iterator type
@@ -685,10 +684,10 @@ class FlowBuilder {
   @note
   Please refer to @ref ParallelReduction for details.
   */
-  template <typename B, typename E, typename T, typename O, PartitionerLike P = DefaultPartitioner>
-  Task reduce(B first, E last, T& init, O bop, P part = P());
+    template<typename B, typename E, typename T, typename O, PartitionerLike P = DefaultPartitioner>
+    Task reduce(B first, E last, T& init, O bop, P part = P());
 
-  /**
+    /**
   @brief constructs an index range-based parallel-reduction task
 
   @tparam R type satisfying tf::IndexRanges1DLike
@@ -742,14 +741,14 @@ class FlowBuilder {
   @note
   Please refer to @ref ParallelReduction for details.
   */
-  template <IndexRanges1DLike R, typename T, typename L, typename G, PartitionerLike P = DefaultPartitioner>
-  Task reduce_by_index(R range, T& init, L lop, G gop, P part = P());
-  
-  // ------------------------------------------------------------------------
-  // transform and reduction
-  // ------------------------------------------------------------------------
+    template<IndexRanges1DLike R, typename T, typename L, typename G, PartitionerLike P = DefaultPartitioner>
+    Task reduce_by_index(R range, T& init, L lop, G gop, P part = P());
 
-  /**
+    // ------------------------------------------------------------------------
+    // transform and reduction
+    // ------------------------------------------------------------------------
+
+    /**
   @brief constructs an STL-styled parallel transform-reduce task
 
   @tparam B beginning iterator type
@@ -784,11 +783,10 @@ class FlowBuilder {
   @note
   Please refer to @ref ParallelReduction for details.
   */
-  template <typename B, typename E, typename T, typename BOP, typename UOP,
-            PartitionerLike P = DefaultPartitioner>
-  Task transform_reduce(B first, E last, T& init, BOP bop, UOP uop, P part = P());
+    template<typename B, typename E, typename T, typename BOP, typename UOP, PartitionerLike P = DefaultPartitioner>
+    Task transform_reduce(B first, E last, T& init, BOP bop, UOP uop, P part = P());
 
-  /**
+    /**
   @brief constructs an STL-styled parallel transform-reduce task
   @tparam B1 first beginning iterator type
   @tparam E1 first ending iterator type
@@ -824,17 +822,14 @@ class FlowBuilder {
   @note
   Please refer to @ref ParallelReduction for details.
   */
-  
-  template <typename B1, typename E1, typename B2, typename T,
-            typename BOP_R, typename BOP_T, PartitionerLike P = DefaultPartitioner>
-  requires (!PartitionerLike<std::decay_t<BOP_T>>)
-  Task transform_reduce(
-    B1 first1, E1 last1, B2 first2, T& init, BOP_R bop_r, BOP_T bop_t, P part = P()
-  );
 
-  // ------------------------------------------------------------------------
-  // scan
-  // ------------------------------------------------------------------------
+    template<typename B1, typename E1, typename B2, typename T, typename BOP_R, typename BOP_T, PartitionerLike P = DefaultPartitioner>
+    requires (!PartitionerLike<std::decay_t<BOP_T>>)
+    Task transform_reduce(B1 first1, E1 last1, B2 first2, T& init, BOP_R bop_r, BOP_T bop_t, P part = P());
+
+    // ------------------------------------------------------------------------
+    // scan
+    // ------------------------------------------------------------------------
 
     /**
   @brief creates an STL-styled parallel inclusive-scan task
@@ -874,10 +869,10 @@ class FlowBuilder {
   @note
   Please refer to @ref ParallelScan for details.
   */
-  template <typename B, typename E, typename D, typename BOP>
-  Task inclusive_scan(B first, E last, D d_first, BOP bop);
-  
-  /**
+    template<typename B, typename E, typename D, typename BOP>
+    Task inclusive_scan(B first, E last, D d_first, BOP bop);
+
+    /**
   @brief creates an STL-styled parallel inclusive-scan task with an initial value
 
   @tparam B beginning iterator type
@@ -918,10 +913,10 @@ class FlowBuilder {
   Please refer to @ref ParallelScan for details.
 
   */
-  template <typename B, typename E, typename D, typename BOP, typename T>
-  Task inclusive_scan(B first, E last, D d_first, BOP bop, T init);
-  
-  /**
+    template<typename B, typename E, typename D, typename BOP, typename T>
+    Task inclusive_scan(B first, E last, D d_first, BOP bop, T init);
+
+    /**
   @brief creates an STL-styled parallel exclusive-scan task
 
   @tparam B beginning iterator type
@@ -961,14 +956,14 @@ class FlowBuilder {
   @note
   Please refer to @ref ParallelScan for details.
   */
-  template <typename B, typename E, typename D, typename T, typename BOP>
-  Task exclusive_scan(B first, E last, D d_first, T init, BOP bop);
-  
-  // ------------------------------------------------------------------------
-  // transform scan
-  // ------------------------------------------------------------------------
-  
-  /**
+    template<typename B, typename E, typename D, typename T, typename BOP>
+    Task exclusive_scan(B first, E last, D d_first, T init, BOP bop);
+
+    // ------------------------------------------------------------------------
+    // transform scan
+    // ------------------------------------------------------------------------
+
+    /**
   @brief creates an STL-styled parallel transform-inclusive scan task
 
   @tparam B beginning iterator type
@@ -1009,10 +1004,10 @@ class FlowBuilder {
   @note
   Please refer to @ref ParallelScan for details.
   */
-  template <typename B, typename E, typename D, typename BOP, typename UOP>
-  Task transform_inclusive_scan(B first, E last, D d_first, BOP bop, UOP uop);
-  
-  /**
+    template<typename B, typename E, typename D, typename BOP, typename UOP>
+    Task transform_inclusive_scan(B first, E last, D d_first, BOP bop, UOP uop);
+
+    /**
   @brief creates an STL-styled parallel transform-inclusive scan task
 
   @tparam B beginning iterator type
@@ -1056,10 +1051,10 @@ class FlowBuilder {
   @note
   Please refer to @ref ParallelScan for details.
   */
-  template <typename B, typename E, typename D, typename BOP, typename UOP, typename T>
-  Task transform_inclusive_scan(B first, E last, D d_first, BOP bop, UOP uop, T init);
-  
-  /**
+    template<typename B, typename E, typename D, typename BOP, typename UOP, typename T>
+    Task transform_inclusive_scan(B first, E last, D d_first, BOP bop, UOP uop, T init);
+
+    /**
   @brief creates an STL-styled parallel transform-exclusive scan task
 
   @tparam B beginning iterator type
@@ -1102,14 +1097,14 @@ class FlowBuilder {
   @note
   Please refer to @ref ParallelScan for details.
   */
-  template <typename B, typename E, typename D, typename T, typename BOP, typename UOP>
-  Task transform_exclusive_scan(B first, E last, D d_first, T init, BOP bop, UOP uop);
+    template<typename B, typename E, typename D, typename T, typename BOP, typename UOP>
+    Task transform_exclusive_scan(B first, E last, D d_first, T init, BOP bop, UOP uop);
 
-  // ------------------------------------------------------------------------
-  // find
-  // ------------------------------------------------------------------------
- 
-  /**
+    // ------------------------------------------------------------------------
+    // find
+    // ------------------------------------------------------------------------
+
+    /**
   @brief constructs a task to perform STL-styled find-if algorithm
 
   @tparam B beginning iterator type
@@ -1154,10 +1149,10 @@ class FlowBuilder {
   
   Iterators can be made stateful by using std::reference_wrapper
   */
-  template <typename B, typename E, typename T, typename UOP, PartitionerLike P = DefaultPartitioner>
-  Task find_if(B first, E last, T &result, UOP predicate, P part = P());
+    template<typename B, typename E, typename T, typename UOP, PartitionerLike P = DefaultPartitioner>
+    Task find_if(B first, E last, T& result, UOP predicate, P part = P());
 
-  /**
+    /**
   @brief constructs a task to perform STL-styled find-if-not algorithm
 
   @tparam B beginning iterator type
@@ -1202,10 +1197,10 @@ class FlowBuilder {
   
   Iterators can be made stateful by using std::reference_wrapper
   */
-  template <typename B, typename E, typename T, typename UOP, PartitionerLike P = DefaultPartitioner>
-  Task find_if_not(B first, E last, T &result, UOP predicate, P part = P());
+    template<typename B, typename E, typename T, typename UOP, PartitionerLike P = DefaultPartitioner>
+    Task find_if_not(B first, E last, T& result, UOP predicate, P part = P());
 
-  /**
+    /**
   @brief constructs a task to perform STL-styled min-element algorithm
 
   @tparam B beginning iterator type
@@ -1254,10 +1249,10 @@ class FlowBuilder {
   
   Iterators can be made stateful by using std::reference_wrapper
   */
-  template <typename B, typename E, typename T, typename C, PartitionerLike P>
-  Task min_element(B first, E last, T& result, C comp, P part);
-  
-  /**
+    template<typename B, typename E, typename T, typename C, PartitionerLike P>
+    Task min_element(B first, E last, T& result, C comp, P part);
+
+    /**
   @brief constructs a task to perform STL-styled max-element algorithm
 
   @tparam B beginning iterator type
@@ -1306,14 +1301,14 @@ class FlowBuilder {
   
   Iterators can be made stateful by using std::reference_wrapper
   */
-  template <typename B, typename E, typename T, typename C, PartitionerLike P>
-  Task max_element(B first, E last, T& result, C comp, P part);
+    template<typename B, typename E, typename T, typename C, PartitionerLike P>
+    Task max_element(B first, E last, T& result, C comp, P part);
 
-  // ------------------------------------------------------------------------
-  // sort
-  // ------------------------------------------------------------------------
+    // ------------------------------------------------------------------------
+    // sort
+    // ------------------------------------------------------------------------
 
-  /**
+    /**
   @brief constructs a dynamic task to perform STL-styled parallel sort
 
   @tparam B beginning iterator type (random-accessible)
@@ -1332,10 +1327,10 @@ class FlowBuilder {
   @note
   Please refer to @ref ParallelSort for details.
   */
-  template <typename B, typename E, typename C>
-  Task sort(B first, E last, C cmp);
+    template<typename B, typename E, typename C>
+    Task sort(B first, E last, C cmp);
 
-  /**
+    /**
   @brief constructs a dynamic task to perform STL-styled parallel sort using
          the @c std::less<T> comparator, where @c T is the element type
 
@@ -1354,10 +1349,10 @@ class FlowBuilder {
   @note
   Please refer to @ref ParallelSort for details.
    */
-  template <typename B, typename E>
-  Task sort(B first, E last);
+    template<typename B, typename E>
+    Task sort(B first, E last);
 
-  /**
+    /**
   @brief merges two sorted ranges into a single sorted output using the
          @c std::less comparator
 
@@ -1390,10 +1385,10 @@ class FlowBuilder {
   @note Undefined behavior if either input range is not sorted with respect
         to @c std::less.
   */
-  template <typename B1, typename E1, typename B2, typename E2, typename O>
-  Task merge(B1 first1, E1 last1, B2 first2, E2 last2, O d_first);
+    template<typename B1, typename E1, typename B2, typename E2, typename O>
+    Task merge(B1 first1, E1 last1, B2 first2, E2 last2, O d_first);
 
-  /**
+    /**
   @brief merges two sorted ranges into a single sorted output using a
          custom comparator
 
@@ -1428,11 +1423,10 @@ class FlowBuilder {
   @note Undefined behavior if either input range is not sorted with respect
         to @c cmp.
   */
-  template <typename B1, typename E1, typename B2, typename E2,
-            typename O, typename C>
-  Task merge(B1 first1, E1 last1, B2 first2, E2 last2, O d_first, C cmp);
+    template<typename B1, typename E1, typename B2, typename E2, typename O, typename C>
+    Task merge(B1 first1, E1 last1, B2 first2, E2 last2, O d_first, C cmp);
 
-  /**
+    /**
   @brief fills a range with a given value in parallel
 
   @tparam B iterator type
@@ -1457,10 +1451,10 @@ class FlowBuilder {
   tf::Task task = taskflow.fill(vec.begin(), vec.end(), 42);
   @endcode
   */
-  template<typename B, typename E, typename V, PartitionerLike P = DefaultPartitioner>
-  Task fill(B first, E last, V value, P part = P());
+    template<typename B, typename E, typename V, PartitionerLike P = DefaultPartitioner>
+    Task fill(B first, E last, V value, P part = P());
 
-  /**
+    /**
   @brief fills N elements with a given value in parallel
 
   @tparam B iterator type
@@ -1485,10 +1479,10 @@ class FlowBuilder {
   tf::Task task = taskflow.fill_n(vec.begin(), 500, 42);
   @endcode
   */
-  template<typename B, std::integral C, typename V, PartitionerLike P = DefaultPartitioner>
-  Task fill_n(B first, C count, V value, P part = P());
-  
-  /**
+    template<typename B, std::integral C, typename V, PartitionerLike P = DefaultPartitioner>
+    Task fill_n(B first, C count, V value, P part = P());
+
+    /**
   @brief generates values into a range in parallel using a callable
 
   @tparam B iterator type
@@ -1515,10 +1509,10 @@ class FlowBuilder {
                                     [&counter]() { return 42; });
   @endcode
   */
-  template <typename B, typename E, typename G, PartitionerLike P= DefaultPartitioner>
-  Task generate(B first, E last, G gen, P part = P());
+    template<typename B, typename E, typename G, PartitionerLike P = DefaultPartitioner>
+    Task generate(B first, E last, G gen, P part = P());
 
-  /**
+    /**
   @brief generates N values into a range in parallel using a callable
 
   @tparam B iterator type
@@ -1545,153 +1539,149 @@ class FlowBuilder {
                                       [&counter]() { return 42; });
   @endcode
   */
-  template <typename B, std::integral C, typename G, PartitionerLike P = DefaultPartitioner>
-  Task generate_n(B first, C count, G gen, P part = P());
+    template<typename B, std::integral C, typename G, PartitionerLike P = DefaultPartitioner>
+    Task generate_n(B first, C count, G gen, P part = P());
 
-  protected:
-  
-  /**
+    protected:
+
+    /**
   @private
   */
-  Graph& _graph;
+    Graph& _graph;
 
-  private:
+    private:
 
-  template <typename L>
-  void _linearize(L&);
+    template<typename L>
+    void _linearize(L&);
 };
 
 // Constructor
-inline FlowBuilder::FlowBuilder(Graph& graph) :
-  _graph {graph} {
-}
+inline FlowBuilder::FlowBuilder(Graph& graph): _graph{graph} { }
 
 // Function: emplace
-template <StaticTaskLike C>
+template<StaticTaskLike C>
 Task FlowBuilder::emplace(C&& c) {
-  return Task(_graph._emplace_back(NSTATE::NONE, ESTATE::NONE, DefaultTaskParams{}, nullptr, nullptr, 0,
-    std::in_place_type_t<Node::Static>{}, std::forward<C>(c)
-  ));
-}
-
-// Function: emplace
-template <RuntimeTaskLike C>
-Task FlowBuilder::emplace(C&& c) {
-  if constexpr (std::is_invocable_v<C, tf::Runtime&>) {
-    return Task(_graph._emplace_back(NSTATE::NONE, ESTATE::NONE, DefaultTaskParams{}, nullptr, nullptr, 0,
-      std::in_place_type_t<Node::Runtime>{}, std::forward<C>(c)
+    return Task(_graph._emplace_back(
+        NSTATE::NONE, ESTATE::NONE, DefaultTaskParams{}, nullptr, nullptr, 0, std::in_place_type_t<Node::Static>{}, std::forward<C>(c)
     ));
-  }
-  else if constexpr (std::is_invocable_v<C, tf::NonpreemptiveRuntime&>) {
-    return Task(_graph._emplace_back(NSTATE::NONE, ESTATE::NONE, DefaultTaskParams{}, nullptr, nullptr, 0,
-      std::in_place_type_t<Node::NonpreemptiveRuntime>{}, std::forward<C>(c)
+}
+
+// Function: emplace
+template<RuntimeTaskLike C>
+Task FlowBuilder::emplace(C&& c) {
+    if constexpr (std::is_invocable_v<C, tf::Runtime&>) {
+        return Task(_graph._emplace_back(
+            NSTATE::NONE, ESTATE::NONE, DefaultTaskParams{}, nullptr, nullptr, 0, std::in_place_type_t<Node::Runtime>{}, std::forward<C>(c)
+        ));
+    } else if constexpr (std::is_invocable_v<C, tf::NonpreemptiveRuntime&>) {
+        return Task(_graph._emplace_back(
+            NSTATE::NONE, ESTATE::NONE, DefaultTaskParams{}, nullptr, nullptr, 0, std::in_place_type_t<Node::NonpreemptiveRuntime>{},
+            std::forward<C>(c)
+        ));
+    } else {
+        static_assert(dependent_false_v<C>, "invalid runtime task callable");
+    }
+}
+
+// Function: emplace
+template<SubflowTaskLike C>
+Task FlowBuilder::emplace(C&& c) {
+    return Task(_graph._emplace_back(
+        NSTATE::NONE, ESTATE::NONE, DefaultTaskParams{}, nullptr, nullptr, 0, std::in_place_type_t<Node::Subflow>{}, std::forward<C>(c)
     ));
-  }
-  else {
-    static_assert(dependent_false_v<C>, "invalid runtime task callable");
-  }
 }
 
 // Function: emplace
-template <SubflowTaskLike C>
+template<ConditionTaskLike C>
 Task FlowBuilder::emplace(C&& c) {
-  return Task(_graph._emplace_back(NSTATE::NONE, ESTATE::NONE, DefaultTaskParams{}, nullptr, nullptr, 0,
-    std::in_place_type_t<Node::Subflow>{}, std::forward<C>(c)
-  ));
+    return Task(_graph._emplace_back(
+        NSTATE::NONE, ESTATE::NONE, DefaultTaskParams{}, nullptr, nullptr, 0, std::in_place_type_t<Node::Condition>{}, std::forward<C>(c)
+    ));
 }
 
 // Function: emplace
-template <ConditionTaskLike C>
+template<MultiConditionTaskLike C>
 Task FlowBuilder::emplace(C&& c) {
-  return Task(_graph._emplace_back(NSTATE::NONE, ESTATE::NONE, DefaultTaskParams{}, nullptr, nullptr, 0,
-    std::in_place_type_t<Node::Condition>{}, std::forward<C>(c)
-  ));
-}
-
-// Function: emplace
-template <MultiConditionTaskLike C>
-Task FlowBuilder::emplace(C&& c) {
-  return Task(_graph._emplace_back(NSTATE::NONE, ESTATE::NONE, DefaultTaskParams{}, nullptr, nullptr, 0,
-    std::in_place_type_t<Node::MultiCondition>{}, std::forward<C>(c)
-  ));
+    return Task(_graph._emplace_back(
+        NSTATE::NONE, ESTATE::NONE, DefaultTaskParams{}, nullptr, nullptr, 0, std::in_place_type_t<Node::MultiCondition>{}, std::forward<C>(c)
+    ));
 }
 
 // Function: composed_of
-template <GraphLike T>
+template<GraphLike T>
 Task FlowBuilder::composed_of(T& target) {
-  return Task(_graph._emplace_back(NSTATE::NONE, ESTATE::NONE, DefaultTaskParams{}, nullptr, nullptr, 0,
-    std::in_place_type_t<Node::Module>{}, retrieve_graph(target)
-  ));
+    return Task(_graph._emplace_back(
+        NSTATE::NONE, ESTATE::NONE, DefaultTaskParams{}, nullptr, nullptr, 0, std::in_place_type_t<Node::Module>{}, retrieve_graph(target)
+    ));
 }
 
 // Function: adopt
 inline Task FlowBuilder::adopt(Graph&& graph) {
-  return Task(_graph._emplace_back(NSTATE::NONE, ESTATE::NONE, DefaultTaskParams{}, nullptr, nullptr, 0,
-    std::in_place_type_t<Node::AdoptedModule>{}, std::move(graph)
-  ));
+    return Task(_graph._emplace_back(
+        NSTATE::NONE, ESTATE::NONE, DefaultTaskParams{}, nullptr, nullptr, 0, std::in_place_type_t<Node::AdoptedModule>{}, std::move(graph)
+    ));
 }
 
 // Function: placeholder
 inline Task FlowBuilder::placeholder() {
-  auto node = _graph._emplace_back(NSTATE::NONE, ESTATE::NONE, DefaultTaskParams{}, nullptr, nullptr, 0,
-    std::in_place_type_t<Node::Placeholder>{}
-  );
-  return Task(node);
+    auto node = _graph._emplace_back(
+        NSTATE::NONE, ESTATE::NONE, DefaultTaskParams{}, nullptr, nullptr, 0, std::in_place_type_t<Node::Placeholder>{}
+    );
+    return Task(node);
 }
 
 // Function: emplace
-template <typename... C> requires (sizeof...(C) > 1)
+template<typename... C>
+requires (sizeof...(C) > 1)
 auto FlowBuilder::emplace(C&&... cs) {
-  return std::make_tuple(emplace(std::forward<C>(cs))...);
+    return std::make_tuple(emplace(std::forward<C>(cs))...);
 }
 
 // Function: erase
 inline void FlowBuilder::erase(Task task) {
+    if (!task._node) {
+        return;
+    }
 
-  if (!task._node) {
-    return;
-  }
+    // remove task from its successors' predecessor list
+    for (size_t i = 0; i < task._node->_num_successors; ++i) {
+        task._node->_edges[i]->_remove_predecessors(task._node);
+    }
 
-  // remove task from its successors' predecessor list
-  for(size_t i=0; i<task._node->_num_successors; ++i) {
-    task._node->_edges[i]->_remove_predecessors(task._node);
-  }
+    // remove task from its precedessors' successor list
+    for (size_t i = task._node->_num_successors; i < task._node->_edges.size(); ++i) {
+        task._node->_edges[i]->_remove_successors(task._node);
+    }
 
-  // remove task from its precedessors' successor list
-  for(size_t i=task._node->_num_successors; i<task._node->_edges.size(); ++i) {
-    task._node->_edges[i]->_remove_successors(task._node);
-  }
-
-  _graph._erase(task._node);
+    _graph._erase(task._node);
 }
 
 
 // Procedure: _linearize
-template <typename L>
+template<typename L>
 void FlowBuilder::_linearize(L& keys) {
+    auto itr = keys.begin();
+    auto end = keys.end();
 
-  auto itr = keys.begin();
-  auto end = keys.end();
+    if (itr == end) {
+        return;
+    }
 
-  if(itr == end) {
-    return;
-  }
+    auto nxt = itr;
 
-  auto nxt = itr;
-
-  for(++nxt; nxt != end; ++nxt, ++itr) {
-    itr->_node->_precede(nxt->_node);
-  }
+    for (++nxt; nxt != end; ++nxt, ++itr) {
+        itr->_node->_precede(nxt->_node);
+    }
 }
 
 // Procedure: linearize
 inline void FlowBuilder::linearize(std::vector<Task>& keys) {
-  _linearize(keys);
+    _linearize(keys);
 }
 
 // Procedure: linearize
 inline void FlowBuilder::linearize(std::initializer_list<Task> keys) {
-  _linearize(keys);
+    _linearize(keys);
 }
 
 // ----------------------------------------------------------------------------
@@ -1732,13 +1722,13 @@ C.precede(D);  // D runs after C
 @endcode
 
 */
-class Subflow : public FlowBuilder {
+class Subflow : public FlowBuilder
+{
+    friend class Executor;
+    friend class FlowBuilder;
 
-  friend class Executor;
-  friend class FlowBuilder;
+    public:
 
-  public:
-    
     /**
     @brief enables the subflow to join its parent task
 
@@ -1777,12 +1767,14 @@ class Subflow : public FlowBuilder {
     @brief acquires the associated executor
     */
     Executor& executor() noexcept;
-    
+
     /**
     @brief acquires the associated graph
     */
-    Graph& graph() { return _graph; }
-    
+    Graph& graph() {
+        return _graph;
+    }
+
     /**
     @brief specifies whether to keep the subflow after it is joined
 
@@ -1803,60 +1795,55 @@ class Subflow : public FlowBuilder {
     */
     bool retain() const;
 
-  private:
-    
+    private:
+
     Subflow(Executor&, Worker&, Node*, Graph&);
-    
-    Subflow() = delete;
+
+    Subflow()               = delete;
     Subflow(const Subflow&) = delete;
-    Subflow(Subflow&&) = delete;
+    Subflow(Subflow&&)      = delete;
 
     Executor& _executor;
-    Worker& _worker;
-    Node* _node;
+    Worker&   _worker;
+    Node*     _node;
 };
 
 // Constructor
-inline Subflow::Subflow(Executor& executor, Worker& worker, Node* node, Graph& graph) :
-  FlowBuilder {graph}, 
-  _executor   {executor}, 
-  _worker     {worker}, 
-  _node       {node} {
-  
-  // need to reset since there could have iterative control flow
-  _node->_nstate &= ~(NSTATE::JOINED_SUBFLOW | NSTATE::RETAIN_SUBFLOW);
+inline Subflow::Subflow(Executor& executor, Worker& worker, Node* node, Graph& graph):
+    FlowBuilder{graph}, _executor{executor}, _worker{worker}, _node{node} {
+    // need to reset since there could have iterative control flow
+    _node->_nstate &= ~(NSTATE::JOINED_SUBFLOW | NSTATE::RETAIN_SUBFLOW);
 
-  // clear the graph
-  graph.clear();
+    // clear the graph
+    graph.clear();
 }
 
 // Function: joinable
 inline bool Subflow::joinable() const noexcept {
-  return !(_node->_nstate & NSTATE::JOINED_SUBFLOW);
+    return !(_node->_nstate & NSTATE::JOINED_SUBFLOW);
 }
 
 // Function: executor
 inline Executor& Subflow::executor() noexcept {
-  return _executor;
+    return _executor;
 }
 
 // Function: retain
 inline void Subflow::retain(bool flag) noexcept {
-  // default value is not to retain 
-  if(flag == true) {
-    _node->_nstate |= NSTATE::RETAIN_SUBFLOW;
-  }
-  else {
-    _node->_nstate &= ~NSTATE::RETAIN_SUBFLOW;
-  }
+    // default value is not to retain
+    if (flag == true) {
+        _node->_nstate |= NSTATE::RETAIN_SUBFLOW;
+    } else {
+        _node->_nstate &= ~NSTATE::RETAIN_SUBFLOW;
+    }
 
-  //_node->_nstate = (_node->_nstate & ~NSTATE::RETAIN_SUBFLOW) | 
-  //                 (-static_cast<int>(flag) & NSTATE::RETAIN_SUBFLOW);
+    //_node->_nstate = (_node->_nstate & ~NSTATE::RETAIN_SUBFLOW) |
+    //                 (-static_cast<int>(flag) & NSTATE::RETAIN_SUBFLOW);
 }
 
 // Function: retain
 inline bool Subflow::retain() const {
-  return _node->_nstate & NSTATE::RETAIN_SUBFLOW;
+    return _node->_nstate & NSTATE::RETAIN_SUBFLOW;
 }
 
-}  // end of namespace tf. ---------------------------------------------------
+}  // namespace tf

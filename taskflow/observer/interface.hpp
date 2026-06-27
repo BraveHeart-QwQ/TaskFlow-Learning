@@ -78,34 +78,35 @@ std::shared_ptr<MyObserver> observer = executor.make_observer<MyObserver>("MyObs
 executor.run(taskflow).wait();
 @endcode
 */
-class ObserverInterface {
+class ObserverInterface
+{
 
-  public:
+    public:
 
-  /**
+    /**
   @brief virtual destructor
   */
-  virtual ~ObserverInterface() = default;
-  
-  /**
+    virtual ~ObserverInterface() = default;
+
+    /**
   @brief constructor-like method to call when the executor observer is fully created
   @param num_workers the number of the worker threads in the executor
   */
-  virtual void set_up(size_t num_workers) = 0;
-  
-  /**
+    virtual void set_up(size_t num_workers) = 0;
+
+    /**
   @brief method to call before a worker thread executes a closure 
   @param wv an immutable view of this worker thread 
   @param task_view a constant wrapper object to the task 
   */
-  virtual void on_entry(WorkerView wv, TaskView task_view) = 0;
-  
-  /**
+    virtual void on_entry(WorkerView wv, TaskView task_view) = 0;
+
+    /**
   @brief method to call after a worker thread executed a closure
   @param wv an immutable view of this worker thread
   @param task_view a constant wrapper object to the task
   */
-  virtual void on_exit(WorkerView wv, TaskView task_view) = 0;
+    virtual void on_exit(WorkerView wv, TaskView task_view) = 0;
 };
 
-}  // end of namespace tf -----------------------------------------------------
+}  // namespace tf

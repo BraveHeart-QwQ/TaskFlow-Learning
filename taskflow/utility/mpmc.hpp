@@ -1,10 +1,9 @@
 #pragma once
 
-#include <cassert>
-#include <atomic>
-#include <optional>
-
 #include "os.hpp"
+#include <atomic>
+#include <cassert>
+#include <optional>
 
 namespace tf {
 
@@ -16,16 +15,16 @@ namespace tf {
  * of the queue.
  */
 template<typename T, size_t LogSize = 10>
-class MPMC {
+class MPMC
+{
+    constexpr static uint64_t BufferSize = 1ull << LogSize;
+    constexpr static uint64_t BufferMask = (BufferSize - 1);
 
-  constexpr static uint64_t BufferSize = 1ull << LogSize;
-  constexpr static uint64_t BufferMask = (BufferSize - 1);
-  
-  static_assert((BufferSize >= 2) && ((BufferSize & (BufferSize - 1)) == 0));
+    static_assert((BufferSize >= 2) && ((BufferSize & (BufferSize - 1)) == 0));
 
-public:
+    public:
 
-  /**
+    /**
    * Constructs a bounded multi-producer, multi-consumer queue
    *
    * Note: Due to the algorithm used, buffer_size must be a power
@@ -33,122 +32,118 @@ public:
    *
    * @param buffer_size Number of spaces available in the queue.
    */
-  explicit MPMC() {
-    for (size_t i = 0; i < _buffer.size(); i++) {
-      _buffer[i].sequence.store(i, std::memory_order_relaxed);
+    explicit MPMC() {
+        for (size_t i = 0; i < _buffer.size(); i++) {
+            _buffer[i].sequence.store(i, std::memory_order_relaxed);
+        }
+        _enqueue_pos.store(0, std::memory_order_relaxed);
+        _dequeue_pos.store(0, std::memory_order_relaxed);
     }
-    _enqueue_pos.store(0, std::memory_order_relaxed);
-    _dequeue_pos.store(0, std::memory_order_relaxed);
-  }
 
 
-  /**
+    /**
    * Enqueues an item into the queue
    *
    * @param data Argument to place into the array
    * @return false if the queue was full (and enqueing failed),
    *         true otherwise
    */
-  bool try_enqueue(T data) {
-    Cell *cell;
-    auto pos = _enqueue_pos.load(std::memory_order_relaxed);
-    for (; ;) {
-      cell = &_buffer[pos & BufferMask];
-      auto seq = cell->sequence.load(std::memory_order_acquire);
-      if (seq == pos) {
-        if (_enqueue_pos.compare_exchange_weak(pos, pos + 1,
-                                               std::memory_order_relaxed)) {
-            break;
+    bool try_enqueue(T data) {
+        Cell* cell;
+        auto  pos = _enqueue_pos.load(std::memory_order_relaxed);
+        for (;;) {
+            cell     = &_buffer[pos & BufferMask];
+            auto seq = cell->sequence.load(std::memory_order_acquire);
+            if (seq == pos) {
+                if (_enqueue_pos.compare_exchange_weak(pos, pos + 1, std::memory_order_relaxed)) {
+                    break;
+                }
+            } else if (seq < pos) {
+                return false;
+            } else {
+                pos = _enqueue_pos.load(std::memory_order_relaxed);
+            }
         }
-      } else if (seq < pos) {
-          return false;
-      } else {
-          pos = _enqueue_pos.load(std::memory_order_relaxed);
-      }
+
+        cell->data = data;
+        cell->sequence.store(pos + 1, std::memory_order_release);
+
+        return true;
     }
 
-    cell->data = data;
-    cell->sequence.store(pos + 1, std::memory_order_release);
+    void enqueue(T data) {
+        Cell* cell;
+        auto  pos = _enqueue_pos.load(std::memory_order_relaxed);
 
-    return true;
-  }
-  
-  void enqueue(T data) {
-
-    Cell *cell;
-    auto pos = _enqueue_pos.load(std::memory_order_relaxed);
-
-    for (; ;) {
-      cell = &_buffer[pos & BufferMask];
-      auto seq = cell->sequence.load(std::memory_order_acquire);
-      if (seq == pos) {
-        if (_enqueue_pos.compare_exchange_weak(pos, pos + 1,
-                                               std::memory_order_relaxed)) {
-            break;
+        for (;;) {
+            cell     = &_buffer[pos & BufferMask];
+            auto seq = cell->sequence.load(std::memory_order_acquire);
+            if (seq == pos) {
+                if (_enqueue_pos.compare_exchange_weak(pos, pos + 1, std::memory_order_relaxed)) {
+                    break;
+                }
+            } else {
+                pos = _enqueue_pos.load(std::memory_order_relaxed);
+            }
         }
-      }
-      else {
-        pos = _enqueue_pos.load(std::memory_order_relaxed);
-      }
+
+        cell->data = data;
+        cell->sequence.store(pos + 1, std::memory_order_release);
     }
 
-    cell->data = data;
-    cell->sequence.store(pos + 1, std::memory_order_release);
-  }
-
-  /**
+    /**
    * Dequeues an item from the queue
    *
    * @param[out] data Reference to place item into
    * @return false if the queue was empty (and dequeuing failed),
    *         true if successful
    */
-  std::optional<T> try_dequeue() {
-    Cell *cell;
-    auto pos = _dequeue_pos.load(std::memory_order_relaxed);
-    for (; ;) {
-      cell = &_buffer[pos & BufferMask];
-      auto seq = cell->sequence.load(std::memory_order_acquire);
-      if (seq == pos + 1) {
-        if (_dequeue_pos.compare_exchange_weak(pos, pos + 1,
-                                               std::memory_order_relaxed)) {
-          break;
+    std::optional<T> try_dequeue() {
+        Cell* cell;
+        auto  pos = _dequeue_pos.load(std::memory_order_relaxed);
+        for (;;) {
+            cell     = &_buffer[pos & BufferMask];
+            auto seq = cell->sequence.load(std::memory_order_acquire);
+            if (seq == pos + 1) {
+                if (_dequeue_pos.compare_exchange_weak(pos, pos + 1, std::memory_order_relaxed)) {
+                    break;
+                }
+            } else if (seq < (pos + 1)) {
+                return std::nullopt;
+            } else {
+                pos = _dequeue_pos.load(std::memory_order_relaxed);
+            }
         }
-      } else if (seq < (pos + 1)) {
-        return std::nullopt;
-      } else {
-        pos = _dequeue_pos.load(std::memory_order_relaxed);
-      }
+
+        T data = cell->data;
+        cell->sequence.store(pos + BufferMask + 1, std::memory_order_release);
+
+        return data;
     }
 
-    T data = cell->data;
-    cell->sequence.store(pos + BufferMask + 1, std::memory_order_release);
+    bool empty() const {
+        auto beg = _dequeue_pos.load(std::memory_order_relaxed);
+        auto end = _enqueue_pos.load(std::memory_order_relaxed);
+        return beg >= end;
+    }
 
-    return data;
-  }
+    size_t capacity() const {
+        return BufferSize;
+    }
 
-  bool empty() const {
-    auto beg = _dequeue_pos.load(std::memory_order_relaxed);
-    auto end = _enqueue_pos.load(std::memory_order_relaxed);
-    return beg >= end;
-  }
+    private:
 
-  size_t capacity() const {
-    return BufferSize;
-  }
+    struct Cell
+    {
+        T                     data;
+        std::atomic<uint64_t> sequence;
+    };
 
-private:
+    //static const size_t cacheline_size = 64;
 
-  struct Cell {
-    T data;
-    std::atomic<uint64_t> sequence;
-  };
-
-  //static const size_t cacheline_size = 64;
-
-  alignas(TF_CACHELINE_SIZE) std::array<Cell, BufferSize> _buffer;
-  alignas(TF_CACHELINE_SIZE) std::atomic<uint64_t> _enqueue_pos;
-  alignas(TF_CACHELINE_SIZE) std::atomic<uint64_t> _dequeue_pos;
+    alignas(TF_CACHELINE_SIZE) std::array<Cell, BufferSize> _buffer;
+    alignas(TF_CACHELINE_SIZE) std::atomic<uint64_t> _enqueue_pos;
+    alignas(TF_CACHELINE_SIZE) std::atomic<uint64_t> _dequeue_pos;
 };
 
 // ------------------------------------------------------------------------------------------------
@@ -156,16 +151,16 @@ private:
 // ------------------------------------------------------------------------------------------------
 
 template<typename T, size_t LogSize>
-class MPMC <T*, LogSize> {
+class MPMC<T*, LogSize>
+{
+    constexpr static uint64_t BufferSize = 1ull << LogSize;
+    constexpr static uint64_t BufferMask = (BufferSize - 1);
 
-  constexpr static uint64_t BufferSize = 1ull << LogSize;
-  constexpr static uint64_t BufferMask = (BufferSize - 1);
-  
-  static_assert((BufferSize >= 2) && ((BufferSize & (BufferSize - 1)) == 0));
+    static_assert((BufferSize >= 2) && ((BufferSize & (BufferSize - 1)) == 0));
 
-public:
+    public:
 
-  /**
+    /**
    * Constructs a bounded multi-producer, multi-consumer queue
    *
    * Note: Due to the algorithm used, buffer_size must be a power
@@ -173,122 +168,118 @@ public:
    *
    * @param buffer_size Number of spaces available in the queue.
    */
-  explicit MPMC() {
-    for (size_t i = 0; i < _buffer.size(); i++) {
-      _buffer[i].sequence.store(i, std::memory_order_relaxed);
+    explicit MPMC() {
+        for (size_t i = 0; i < _buffer.size(); i++) {
+            _buffer[i].sequence.store(i, std::memory_order_relaxed);
+        }
+        _enqueue_pos.store(0, std::memory_order_relaxed);
+        _dequeue_pos.store(0, std::memory_order_relaxed);
     }
-    _enqueue_pos.store(0, std::memory_order_relaxed);
-    _dequeue_pos.store(0, std::memory_order_relaxed);
-  }
 
 
-  /**
+    /**
    * Enqueues an item into the queue
    *
    * @param data Argument to place into the array
    * @return false if the queue was full (and enqueing failed),
    *         true otherwise
    */
-  bool try_enqueue(T* data) {
-    Cell *cell;
-    auto pos = _enqueue_pos.load(std::memory_order_relaxed);
-    for (; ;) {
-      cell = &_buffer[pos & BufferMask];
-      auto seq = cell->sequence.load(std::memory_order_acquire);
-      if (seq == pos) {
-        if (_enqueue_pos.compare_exchange_weak(pos, pos + 1,
-                                               std::memory_order_relaxed)) {
-          break;
+    bool try_enqueue(T* data) {
+        Cell* cell;
+        auto  pos = _enqueue_pos.load(std::memory_order_relaxed);
+        for (;;) {
+            cell     = &_buffer[pos & BufferMask];
+            auto seq = cell->sequence.load(std::memory_order_acquire);
+            if (seq == pos) {
+                if (_enqueue_pos.compare_exchange_weak(pos, pos + 1, std::memory_order_relaxed)) {
+                    break;
+                }
+            } else if (seq < pos) {
+                return false;
+            } else {
+                pos = _enqueue_pos.load(std::memory_order_relaxed);
+            }
         }
-      } else if (seq < pos) {
-        return false;
-      } else {
-        pos = _enqueue_pos.load(std::memory_order_relaxed);
-      }
+
+        cell->data = data;
+        cell->sequence.store(pos + 1, std::memory_order_release);
+
+        return true;
     }
 
-    cell->data = data;
-    cell->sequence.store(pos + 1, std::memory_order_release);
+    void enqueue(T* data) {
+        Cell* cell;
+        auto  pos = _enqueue_pos.load(std::memory_order_relaxed);
 
-    return true;
-  }
-  
-  void enqueue(T* data) {
-
-    Cell *cell;
-    auto pos = _enqueue_pos.load(std::memory_order_relaxed);
-
-    for (; ;) {
-      cell = &_buffer[pos & BufferMask];
-      auto seq = cell->sequence.load(std::memory_order_acquire);
-      if (seq == pos) {
-        if (_enqueue_pos.compare_exchange_weak(pos, pos + 1,
-                                               std::memory_order_relaxed)) {
-          break;
+        for (;;) {
+            cell     = &_buffer[pos & BufferMask];
+            auto seq = cell->sequence.load(std::memory_order_acquire);
+            if (seq == pos) {
+                if (_enqueue_pos.compare_exchange_weak(pos, pos + 1, std::memory_order_relaxed)) {
+                    break;
+                }
+            } else {
+                pos = _enqueue_pos.load(std::memory_order_relaxed);
+            }
         }
-      }
-      else {
-        pos = _enqueue_pos.load(std::memory_order_relaxed);
-      }
+
+        cell->data = data;
+        cell->sequence.store(pos + 1, std::memory_order_release);
     }
 
-    cell->data = data;
-    cell->sequence.store(pos + 1, std::memory_order_release);
-  }
-
-  /**
+    /**
    * Dequeues an item from the queue
    *
    * @param[out] data Reference to place item into
    * @return false if the queue was empty (and dequeuing failed),
    *         true if successful
    */
-  T* try_dequeue() {
-    Cell *cell;
-    auto pos = _dequeue_pos.load(std::memory_order_relaxed);
-    for (; ;) {
-      cell = &_buffer[pos & BufferMask];
-      auto seq = cell->sequence.load(std::memory_order_acquire);
-      if (seq == pos + 1) {
-        if (_dequeue_pos.compare_exchange_weak(pos, pos + 1,
-                                               std::memory_order_relaxed)) {
-          break;
+    T* try_dequeue() {
+        Cell* cell;
+        auto  pos = _dequeue_pos.load(std::memory_order_relaxed);
+        for (;;) {
+            cell     = &_buffer[pos & BufferMask];
+            auto seq = cell->sequence.load(std::memory_order_acquire);
+            if (seq == pos + 1) {
+                if (_dequeue_pos.compare_exchange_weak(pos, pos + 1, std::memory_order_relaxed)) {
+                    break;
+                }
+            } else if (seq < (pos + 1)) {
+                return nullptr;
+            } else {
+                pos = _dequeue_pos.load(std::memory_order_relaxed);
+            }
         }
-      } else if (seq < (pos + 1)) {
-        return nullptr;
-      } else {
-        pos = _dequeue_pos.load(std::memory_order_relaxed);
-      }
+
+        auto data = cell->data;
+        cell->sequence.store(pos + BufferMask + 1, std::memory_order_release);
+
+        return data;
     }
 
-    auto data = cell->data;
-    cell->sequence.store(pos + BufferMask + 1, std::memory_order_release);
+    bool empty() const {
+        auto beg = _dequeue_pos.load(std::memory_order_relaxed);
+        auto end = _enqueue_pos.load(std::memory_order_relaxed);
+        return beg >= end;
+    }
 
-    return data;
-  }
+    size_t capacity() const {
+        return BufferSize;
+    }
 
-  bool empty() const {
-    auto beg = _dequeue_pos.load(std::memory_order_relaxed);
-    auto end = _enqueue_pos.load(std::memory_order_relaxed);
-    return beg >= end;
-  }
+    private:
 
-  size_t capacity() const {
-    return BufferSize;
-  }
+    struct Cell
+    {
+        T*                    data;
+        std::atomic<uint64_t> sequence;
+    };
 
-private:
+    //static const size_t cacheline_size = 64;
 
-  struct Cell {
-    T* data;
-    std::atomic<uint64_t> sequence;
-  };
-
-  //static const size_t cacheline_size = 64;
-
-  alignas(TF_CACHELINE_SIZE) std::array<Cell, BufferSize> _buffer;
-  alignas(TF_CACHELINE_SIZE) std::atomic<uint64_t> _enqueue_pos;
-  alignas(TF_CACHELINE_SIZE) std::atomic<uint64_t> _dequeue_pos;
+    alignas(TF_CACHELINE_SIZE) std::array<Cell, BufferSize> _buffer;
+    alignas(TF_CACHELINE_SIZE) std::atomic<uint64_t> _enqueue_pos;
+    alignas(TF_CACHELINE_SIZE) std::atomic<uint64_t> _dequeue_pos;
 };
 
 /**
@@ -504,5 +495,4 @@ class RunQueue {
 */
 
 
-}  // end of namespace tf -----------------------------------------------------
-
+}  // namespace tf

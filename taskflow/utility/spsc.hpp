@@ -1,11 +1,11 @@
 #pragma once
 
+#include "os.hpp"
 #include <array>
 #include <atomic>
 #include <cstddef>
 #include <optional>
 #include <type_traits>
-#include "os.hpp"
 
 /**
 @file spsc.hpp
@@ -76,24 +76,20 @@ if (auto v = ring.pop()) {
 @note Create one %SPSCRing per producer-consumer pair.
       %SPSCRing is not safe for multiple producers or multiple consumers.
 */
-template <typename T, size_t LogSize>
-class SPSCRing {
+template<typename T, size_t LogSize>
+class SPSCRing
+{
+    static_assert(LogSize >= 1, "tf::SPSCRing: LogSize must be at least 1");
+    static_assert(LogSize <= 30, "tf::SPSCRing: LogSize must be at most 30");
+    static_assert(std::is_nothrow_move_constructible_v<T>, "tf::SPSCRing: T must be noexcept move-constructible");
+    static_assert(std::is_nothrow_move_assignable_v<T>, "tf::SPSCRing: T must be noexcept move-assignable");
 
-  static_assert(LogSize >= 1,
-    "tf::SPSCRing: LogSize must be at least 1");
-  static_assert(LogSize <= 30,
-    "tf::SPSCRing: LogSize must be at most 30");
-  static_assert(std::is_nothrow_move_constructible_v<T>,
-    "tf::SPSCRing: T must be noexcept move-constructible");
-  static_assert(std::is_nothrow_move_assignable_v<T>,
-    "tf::SPSCRing: T must be noexcept move-assignable");
+    static constexpr size_t SIZE = size_t{1} << LogSize;
+    static constexpr size_t MASK = SIZE - 1u;
 
-  static constexpr size_t SIZE = size_t{1} << LogSize;
-  static constexpr size_t MASK = SIZE - 1u;
+    public:
 
-  public:
-
-  /**
+    /**
   @brief the return type of @ref pop
 
   For pointer element types @c T, `value_type` is @c T itself and uses
@@ -105,37 +101,37 @@ class SPSCRing {
   static_assert(std::is_same_v<tf::SPSCRing<int*,  7>::value_type, int*>);
   @endcode
   */
-  using value_type = std::conditional_t<std::is_pointer_v<T>, T, std::optional<T>>;
+    using value_type = std::conditional_t<std::is_pointer_v<T>, T, std::optional<T>>;
 
-  /**
+    /**
   @brief returns the maximum number of elements the ring can hold simultaneously
 
   The capacity is <tt>2^LogSize - 1</tt>; one slot is reserved for
   full/empty disambiguation.
   */
-  [[nodiscard]] static constexpr size_t capacity() noexcept {
-    return SIZE - 1u;
-  }
+    [[nodiscard]] static constexpr size_t capacity() noexcept {
+        return SIZE - 1u;
+    }
 
-  /**
+    /**
   @brief returns the empty sentinel value appropriate for @ref value_type
 
   For pointer types this is @c nullptr; for non-pointer types it is
   @c std::nullopt.
   */
-  static constexpr value_type empty_value() noexcept {
-    if constexpr (std::is_pointer_v<T>) {
-      return T{nullptr};
-    } else {
-      return std::optional<T>{std::nullopt};
+    static constexpr value_type empty_value() noexcept {
+        if constexpr (std::is_pointer_v<T>) {
+            return T{nullptr};
+        } else {
+            return std::optional<T>{std::nullopt};
+        }
     }
-  }
 
-  // --------------------------------------------------------------------------
-  // Producer API - call from a single producer thread only
-  // --------------------------------------------------------------------------
+    // --------------------------------------------------------------------------
+    // Producer API - call from a single producer thread only
+    // --------------------------------------------------------------------------
 
-  /**
+    /**
   @brief tries to enqueue one element
 
   Moves @p item into the ring.  Returns immediately without blocking.
@@ -147,18 +143,18 @@ class SPSCRing {
 
   @note Call from the <em>producer thread only</em>.
   */
-  [[nodiscard]] bool push(T&& item) noexcept {
-    const size_t tail = _tail.load(std::memory_order_relaxed);
-    const size_t next = (tail + 1u) & MASK;
-    if (next == _head.load(std::memory_order_acquire)) {
-      return false; // full
+    [[nodiscard]] bool push(T&& item) noexcept {
+        const size_t tail = _tail.load(std::memory_order_relaxed);
+        const size_t next = (tail + 1u) & MASK;
+        if (next == _head.load(std::memory_order_acquire)) {
+            return false;  // full
+        }
+        _buf[tail] = std::move(item);
+        _tail.store(next, std::memory_order_release);
+        return true;
     }
-    _buf[tail] = std::move(item);
-    _tail.store(next, std::memory_order_release);
-    return true;
-  }
 
-  /**
+    /**
   @brief tries to enqueue a copy of one element
 
   Convenience overload for copy-constructible types.
@@ -166,16 +162,16 @@ class SPSCRing {
   @param item  element to copy-enqueue
   @return @c true on success; @c false if full
   */
-  [[nodiscard]] bool push(const T& item) noexcept(std::is_nothrow_copy_constructible_v<T>) {
-    T copy{item};
-    return push(std::move(copy));
-  }
+    [[nodiscard]] bool push(const T& item) noexcept(std::is_nothrow_copy_constructible_v<T>) {
+        T copy{item};
+        return push(std::move(copy));
+    }
 
-  // --------------------------------------------------------------------------
-  // Consumer API - call from a single consumer thread only
-  // --------------------------------------------------------------------------
+    // --------------------------------------------------------------------------
+    // Consumer API - call from a single consumer thread only
+    // --------------------------------------------------------------------------
 
-  /**
+    /**
   @brief tries to dequeue one element
 
   Returns immediately without blocking.
@@ -185,58 +181,57 @@ class SPSCRing {
 
   @note Call from the <em>consumer thread only</em>.
   */
-  [[nodiscard]] value_type pop() noexcept {
-    const size_t head = _head.load(std::memory_order_relaxed);
-    if (head == _tail.load(std::memory_order_acquire)) {
-      return empty_value(); // empty
+    [[nodiscard]] value_type pop() noexcept {
+        const size_t head = _head.load(std::memory_order_relaxed);
+        if (head == _tail.load(std::memory_order_acquire)) {
+            return empty_value();  // empty
+        }
+        T item{std::move(_buf[head])};
+        _head.store((head + 1u) & MASK, std::memory_order_release);
+        if constexpr (std::is_pointer_v<T>) {
+            return item;
+        } else {
+            return std::optional<T>{std::move(item)};
+        }
     }
-    T item{std::move(_buf[head])};
-    _head.store((head + 1u) & MASK, std::memory_order_release);
-    if constexpr (std::is_pointer_v<T>) {
-      return item;
-    } else {
-      return std::optional<T>{std::move(item)};
-    }
-  }
 
-  // --------------------------------------------------------------------------
-  // Diagnostic queries (approximate - non-atomic snapshot)
-  // --------------------------------------------------------------------------
+    // --------------------------------------------------------------------------
+    // Diagnostic queries (approximate - non-atomic snapshot)
+    // --------------------------------------------------------------------------
 
-  /**
+    /**
   @brief returns an approximate element count
 
   Not guaranteed to be exact under concurrent use.  Suitable for
   monitoring and metrics only.
   */
-  [[nodiscard]] size_t size_approx() const noexcept {
-    const size_t t = _tail.load(std::memory_order_acquire);
-    const size_t h = _head.load(std::memory_order_acquire);
-    return (t - h + SIZE) & MASK;
-  }
+    [[nodiscard]] size_t size_approx() const noexcept {
+        const size_t t = _tail.load(std::memory_order_acquire);
+        const size_t h = _head.load(std::memory_order_acquire);
+        return (t - h + SIZE) & MASK;
+    }
 
-  /**
+    /**
   @brief returns @c true if the ring appears empty (approximate)
   */
-  [[nodiscard]] bool empty_approx() const noexcept {
-    return _tail.load(std::memory_order_acquire) ==
-           _head.load(std::memory_order_acquire);
-  }
+    [[nodiscard]] bool empty_approx() const noexcept {
+        return _tail.load(std::memory_order_acquire) == _head.load(std::memory_order_acquire);
+    }
 
-  /**
+    /**
   @brief returns @c true if the ring appears full (approximate)
   */
-  [[nodiscard]] bool full_approx() const noexcept {
-    const size_t t = _tail.load(std::memory_order_acquire);
-    const size_t h = _head.load(std::memory_order_acquire);
-    return ((t + 1u) & MASK) == h;
-  }
+    [[nodiscard]] bool full_approx() const noexcept {
+        const size_t t = _tail.load(std::memory_order_acquire);
+        const size_t h = _head.load(std::memory_order_acquire);
+        return ((t + 1u) & MASK) == h;
+    }
 
-  private:
+    private:
 
-  alignas(TF_CACHELINE_SIZE) std::atomic<size_t> _tail{0};
-  alignas(TF_CACHELINE_SIZE) std::atomic<size_t> _head{0};
-  alignas(TF_CACHELINE_SIZE) std::array<T, SIZE> _buf{};
+    alignas(TF_CACHELINE_SIZE) std::atomic<size_t> _tail{0};
+    alignas(TF_CACHELINE_SIZE) std::atomic<size_t> _head{0};
+    alignas(TF_CACHELINE_SIZE) std::array<T, SIZE> _buf{};
 };
 
-} // namespace tf
+}  // namespace tf

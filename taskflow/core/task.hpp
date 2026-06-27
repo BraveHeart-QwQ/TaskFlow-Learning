@@ -19,22 +19,22 @@ namespace tf {
 @brief enumeration of all task types
 */
 enum class TaskType : int {
-  /** @brief placeholder task type */
-  PLACEHOLDER = 0,
-  /** @brief static task type */
-  STATIC,
-  /** @brief runtime task type */
-  RUNTIME,
-  /** @brief dynamic (subflow) task type */
-  SUBFLOW,
-  /** @brief condition task type */
-  CONDITION,
-  /** @brief module task type */
-  MODULE,
-  /** @brief asynchronous task type */
-  ASYNC,
-  /** @brief undefined task type (for internal use only) */
-  UNDEFINED
+    /** @brief placeholder task type */
+    PLACEHOLDER = 0,
+    /** @brief static task type */
+    STATIC,
+    /** @brief runtime task type */
+    RUNTIME,
+    /** @brief dynamic (subflow) task type */
+    SUBFLOW,
+    /** @brief condition task type */
+    CONDITION,
+    /** @brief module task type */
+    MODULE,
+    /** @brief asynchronous task type */
+    ASYNC,
+    /** @brief undefined task type (for internal use only) */
+    UNDEFINED
 };
 
 /**
@@ -42,13 +42,7 @@ enum class TaskType : int {
 @brief array of all task types (used for iterating task types)
 */
 inline constexpr std::array<TaskType, 7> TASK_TYPES = {
-  TaskType::PLACEHOLDER,
-  TaskType::STATIC,
-  TaskType::RUNTIME,
-  TaskType::SUBFLOW,
-  TaskType::CONDITION,
-  TaskType::MODULE,
-  TaskType::ASYNC,
+    TaskType::PLACEHOLDER, TaskType::STATIC, TaskType::RUNTIME, TaskType::SUBFLOW, TaskType::CONDITION, TaskType::MODULE, TaskType::ASYNC,
 };
 
 /**
@@ -64,21 +58,36 @@ The name of each task type is the litte-case string of its characters.
   + TaskType::ASYNC is of string `async`
 */
 inline const char* to_string(TaskType type) {
+    const char* val;
 
-  const char* val;
+    switch (type) {
+    case TaskType::PLACEHOLDER:
+        val = "placeholder";
+        break;
+    case TaskType::STATIC:
+        val = "static";
+        break;
+    case TaskType::RUNTIME:
+        val = "runtime";
+        break;
+    case TaskType::SUBFLOW:
+        val = "subflow";
+        break;
+    case TaskType::CONDITION:
+        val = "condition";
+        break;
+    case TaskType::MODULE:
+        val = "module";
+        break;
+    case TaskType::ASYNC:
+        val = "async";
+        break;
+    default:
+        val = "undefined";
+        break;
+    }
 
-  switch(type) {
-    case TaskType::PLACEHOLDER: val = "placeholder";     break;
-    case TaskType::STATIC:      val = "static";          break;
-    case TaskType::RUNTIME:     val = "runtime";         break;
-    case TaskType::SUBFLOW:     val = "subflow";         break;
-    case TaskType::CONDITION:   val = "condition";       break;
-    case TaskType::MODULE:      val = "module";          break;
-    case TaskType::ASYNC:       val = "async";           break;
-    default:                    val = "undefined";       break;
-  }
-
-  return val;
+    return val;
 }
 
 // ----------------------------------------------------------------------------
@@ -136,9 +145,7 @@ auto task_returns_int = []() { return 42; };
 // static_assert(StaticTaskLike<decltype(task_returns_int)>);  // FAILS
 @endcode
 */
-template <typename C>
-concept StaticTaskLike = std::invocable<C> &&
-                     std::same_as<std::invoke_result_t<C>, void>;
+template<typename C> concept StaticTaskLike = std::invocable<C> && std::same_as<std::invoke_result_t<C>, void>;
 
 /**
 @brief determines if a callable is a static task (variable template)
@@ -147,7 +154,7 @@ concept StaticTaskLike = std::invocable<C> &&
 
 Equivalent to tf::StaticTaskLike<C>.
 */
-template <typename C>
+template<typename C>
 constexpr bool is_static_task_v = StaticTaskLike<C>;
 
 // ----------------------------------------------------------------------------
@@ -216,9 +223,7 @@ auto not_subflow3 = [](tf::Subflow& sf) { return 42; };
 // static_assert(SubflowTaskLike<decltype(not_subflow3)>);  // FAILS
 @endcode
 */
-template <typename C>
-concept SubflowTaskLike = std::invocable<C, tf::Subflow&> &&
-                      std::same_as<std::invoke_result_t<C, tf::Subflow&>, void>;
+template<typename C> concept SubflowTaskLike = std::invocable<C, tf::Subflow&> && std::same_as<std::invoke_result_t<C, tf::Subflow&>, void>;
 
 /**
 @brief determines if a callable is a subflow task (variable template)
@@ -227,7 +232,7 @@ concept SubflowTaskLike = std::invocable<C, tf::Subflow&> &&
 
 Equivalent to tf::SubflowTaskLike<C>.
 */
-template <typename C>
+template<typename C>
 constexpr bool is_subflow_task_v = SubflowTaskLike<C>;
 
 // ----------------------------------------------------------------------------
@@ -299,12 +304,10 @@ auto not_runtime3 = [](tf::Runtime& rt) { return 42; };
 // static_assert(RuntimeTaskLike<decltype(not_runtime3)>);  // FAILS
 @endcode
 */
-template <typename C>
+template<typename C>
 concept RuntimeTaskLike =
-  (std::invocable<C, tf::Runtime&> &&
-   std::same_as<std::invoke_result_t<C, tf::Runtime&>, void>) ||
-  (std::invocable<C, tf::NonpreemptiveRuntime&> &&
-   std::same_as<std::invoke_result_t<C, tf::NonpreemptiveRuntime&>, void>);
+    (std::invocable<C, tf::Runtime&> && std::same_as<std::invoke_result_t<C, tf::Runtime&>, void>) ||
+    (std::invocable<C, tf::NonpreemptiveRuntime&> && std::same_as<std::invoke_result_t<C, tf::NonpreemptiveRuntime&>, void>);
 
 /**
 @brief determines if a callable is a runtime task (variable template)
@@ -313,7 +316,7 @@ concept RuntimeTaskLike =
 
 Equivalent to tf::RuntimeTaskLike<C>.
 */
-template <typename C>
+template<typename C>
 constexpr bool is_runtime_task_v = RuntimeTaskLike<C>;
 
 
@@ -393,9 +396,7 @@ auto not_condition3 = []() { std::cout << "task\n"; };
 // static_assert(ConditionTaskLike<decltype(not_condition3)>);  // FAILS
 @endcode
 */
-template <typename C>
-concept ConditionTaskLike = std::invocable<C> &&
-                        std::convertible_to<std::invoke_result_t<C>, int>;
+template<typename C> concept ConditionTaskLike = std::invocable<C> && std::convertible_to<std::invoke_result_t<C>, int>;
 
 /**
 @brief determines if a callable is a condition task (variable template)
@@ -404,7 +405,7 @@ concept ConditionTaskLike = std::invocable<C> &&
 
 Equivalent to tf::ConditionTaskLike<C>.
 */
-template <typename C>
+template<typename C>
 constexpr bool is_condition_task_v = ConditionTaskLike<C>;
 
 /**
@@ -490,9 +491,7 @@ auto not_multi4 = []() { std::cout << "task\n"; };
 // static_assert(MultiConditionTaskLike<decltype(not_multi4)>);  // FAILS
 @endcode
 */
-template <typename C>
-concept MultiConditionTaskLike = std::invocable<C> &&
-                             std::same_as<std::invoke_result_t<C>, SmallVector<int>>;
+template<typename C> concept MultiConditionTaskLike = std::invocable<C> && std::same_as<std::invoke_result_t<C>, SmallVector<int>>;
 
 /**
 @brief determines if a callable is a multi-condition task (variable template)
@@ -501,7 +500,7 @@ concept MultiConditionTaskLike = std::invocable<C> &&
 
 Equivalent to tf::MultiConditionTaskLike<C>.
 */
-template <typename C>
+template<typename C>
 constexpr bool is_multi_condition_task_v = MultiConditionTaskLike<C>;
 
 
@@ -566,25 +565,25 @@ Accessing the attributes of the associated node after the taskflow has been dest
 can result in undefined behavior.
 
 */
-class Task {
+class Task
+{
+    friend class FlowBuilder;
+    friend class Runtime;
+    friend class NonpreemptiveRuntime;
+    friend class Taskflow;
+    friend class TaskView;
+    friend class Executor;
 
-  friend class FlowBuilder;
-  friend class Runtime;
-  friend class NonpreemptiveRuntime;
-  friend class Taskflow;
-  friend class TaskView;
-  friend class Executor;
+    public:
 
-  public:
-
-  /**
+    /**
   @brief constructs an empty task
 
   An empty task is not associated with any node in a taskflow.
   */
-  Task() = default;
+    Task() = default;
 
-  /**
+    /**
   @brief constructs the task with the copy of the other task
 
   @param other the other task to copy
@@ -596,9 +595,9 @@ class Task {
   assert(B == A); // Now, B and A refer to the same underlying node
   @endcode
   */
-  Task(const Task& other);
+    Task(const Task& other);
 
-  /**
+    /**
   @brief replaces the contents with a copy of the other task
 
   @param other the other task to copy
@@ -609,9 +608,9 @@ class Task {
   B = A;  // B now refers to the same node as A
   @endcode
   */
-  Task& operator = (const Task& other);
+    Task& operator=(const Task& other);
 
-  /**
+    /**
   @brief replaces the contents with a null pointer
 
   @code{.cpp}
@@ -619,9 +618,9 @@ class Task {
   A = nullptr;  // A no longer refers to any node
   @endcode
   */
-  Task& operator = (std::nullptr_t);
+    Task& operator=(std::nullptr_t);
 
-  /**
+    /**
   @brief compares if two tasks are associated with the same taskflow node
 
   @param rhs the other task to compare with
@@ -633,9 +632,9 @@ class Task {
   assert(A == B);  // A and B refer to the same node
   @endcode
   */
-  bool operator == (const Task& rhs) const;
+    bool operator==(const Task& rhs) const;
 
-  /**
+    /**
   @brief compares if two tasks are not associated with the same taskflow node
 
   @param rhs the other task to compare with
@@ -647,9 +646,9 @@ class Task {
   assert(A != B);  // A and B refer to different nodes
   @endcode
   */
-  bool operator != (const Task& rhs) const;
+    bool operator!=(const Task& rhs) const;
 
-  /**
+    /**
   @brief queries the name of the task
 
   @return the name of the task as a constant string reference
@@ -660,9 +659,9 @@ class Task {
   std::cout << "Task name: " << task.name() << std::endl;
   @endcode
   */
-  const std::string& name() const;
+    const std::string& name() const;
 
-  /**
+    /**
   @brief queries the number of successors of the task
 
   @return the number of successor tasks.
@@ -674,9 +673,9 @@ class Task {
   std::cout << "A has " << A.num_successors() << " successor(s)." << std::endl;
   @endcode
   */
-  size_t num_successors() const;
+    size_t num_successors() const;
 
-  /**
+    /**
   @brief queries the number of predecessors of the task
 
   @return the number of predecessor tasks
@@ -688,9 +687,9 @@ class Task {
   std::cout << "B has " << B.num_predecessors() << " predecessor(s)." << std::endl;
   @endcode
   */
-  size_t num_predecessors() const;
+    size_t num_predecessors() const;
 
-  /**
+    /**
   @brief queries the number of strong dependencies of the task
 
   @return the number of strong dependencies to this task
@@ -717,9 +716,9 @@ class Task {
   To understand how %Taskflow schedule tasks under strong and weak dependencies,
   please refer to @ref ConditionalTasking.
   */
-  size_t num_strong_dependencies() const;
+    size_t num_strong_dependencies() const;
 
-  /**
+    /**
   @brief queries the number of weak dependencies of the task
 
   @return the number of weak dependencies to this task
@@ -746,9 +745,9 @@ class Task {
   To understand how %Taskflow schedule tasks under strong and weak dependencies,
   please refer to @ref ConditionalTasking.
   */
-  size_t num_weak_dependencies() const;
+    size_t num_weak_dependencies() const;
 
-  /**
+    /**
   @brief assigns a name to the task
 
   @param name a @std_string 
@@ -760,9 +759,9 @@ class Task {
   assert(task.name*) == "foo");
   @endcode
   */
-  Task& name(const std::string& name);
+    Task& name(const std::string& name);
 
-  /**
+    /**
   @brief assigns a callable
 
   @tparam C callable type
@@ -784,10 +783,10 @@ class Task {
   }).name("subflow task");
   @endcode
   */
-  template <typename C>
-  Task& work(C&& callable);
+    template<typename C>
+    Task& work(C&& callable);
 
-  /**
+    /**
   @brief creates a module task from a taskflow
 
   @tparam T type satisfying tf::GraphLike
@@ -804,10 +803,10 @@ class Task {
   To understand how %Taskflow schedules a module task including how to create a schedulable graph,
   pleas refer to @ref CreateACustomComposableGraph.
   */
-  template <GraphLike T>
-  Task& composed_of(T& object);
-  
-  /**
+    template<GraphLike T>
+    Task& composed_of(T& object);
+
+    /**
   @brief creates a module task from a graph by taking over its ownership
   
   @param graph the graph to adopt (moved into the task)
@@ -828,9 +827,9 @@ class Task {
   
   @note Please refer to @ref ComposableTasking for details.
   */
-  Task& adopt(tf::Graph&& graph);
+    Task& adopt(tf::Graph&& graph);
 
-  /**
+    /**
   @brief adds precedence links from this to other tasks
 
   @tparam Ts parameter pack
@@ -849,10 +848,10 @@ class Task {
   task1.precede(task2);
   @endcode
   */
-  template <typename... Ts>
-  Task& precede(Ts&&... tasks);
+    template<typename... Ts>
+    Task& precede(Ts&&... tasks);
 
-  /**
+    /**
   @brief adds precedence links from other tasks to this
 
   @tparam Ts parameter pack
@@ -871,10 +870,10 @@ class Task {
   task2.succeed(task1);
   @endcode
   */
-  template <typename... Ts>
-  Task& succeed(Ts&&... tasks);
-	
-  /**
+    template<typename... Ts>
+    Task& succeed(Ts&&... tasks);
+
+    /**
   @brief removes predecessor links from other tasks to this
 
   @tparam Ts parameter pack
@@ -901,10 +900,10 @@ class Task {
   assert(B.num_successors() == 0 && C.num_predecessors() == 0);
   @endcode
   */
-  template <typename... Ts>
-  Task& remove_predecessors(Ts&&... tasks);
+    template<typename... Ts>
+    Task& remove_predecessors(Ts&&... tasks);
 
-  /**
+    /**
   @brief removes successor links from this to other tasks
 
   @tparam Ts parameter pack
@@ -931,44 +930,44 @@ class Task {
   assert(B.num_successors() == 0 && C.num_predecessors() == 0);
   @endcode
   */
-  template <typename... Ts>
-  Task& remove_successors(Ts&&... tasks);
+    template<typename... Ts>
+    Task& remove_successors(Ts&&... tasks);
 
-  /**
+    /**
   @brief makes the task release the given semaphore
   
   @note
   To know more about tf::Semaphore, please refer to @ref LimitTheMaximumConcurrency.
   */
-  Task& release(Semaphore& semaphore);
-  
-  /**
+    Task& release(Semaphore& semaphore);
+
+    /**
   @brief makes the task release the given range of semaphores
   
   @note
   To know more about tf::Semaphore, please refer to @ref LimitTheMaximumConcurrency.
   */
-  template <typename I>
-  Task& release(I first, I last);
+    template<typename I>
+    Task& release(I first, I last);
 
-  /**
+    /**
   @brief makes the task acquire the given semaphore
   
   @note
   To know more about tf::Semaphore, please refer to @ref LimitTheMaximumConcurrency.
   */
-  Task& acquire(Semaphore& semaphore);
+    Task& acquire(Semaphore& semaphore);
 
-  /**
+    /**
   @brief makes the task acquire the given range of semaphores
   
   @note
   To know more about tf::Semaphore, please refer to @ref LimitTheMaximumConcurrency.
   */
-  template <typename I>
-  Task& acquire(I first, I last);
+    template<typename I>
+    Task& acquire(I first, I last);
 
-  /**
+    /**
   @brief assigns pointer to user data
 
   @param data pointer to user data
@@ -997,9 +996,9 @@ class Task {
   @endcode
 
   */
-  Task& data(void* data);
-  
-  /**
+    Task& data(void* data);
+
+    /**
   @brief resets the task handle to null
 
   Resetting a task will remove its associated taskflow node and make it an empty task.
@@ -1011,14 +1010,14 @@ class Task {
   assert(task.empty() == true);
   @endcode
   */
-  void reset();
+    void reset();
 
-  /**
+    /**
   @brief resets the associated work to a placeholder
   */
-  void reset_work();
+    void reset_work();
 
-  /**
+    /**
   @brief queries if the task handle is associated with a taskflow node
 
   @return `true` if the task is not associated with any taskflow node; otherwise `false`
@@ -1032,9 +1031,9 @@ class Task {
   A placeholder task is created from tf::Taskflow::placeholder and is associated with
   a taskflow node, but its work is not assigned yet.
   */
-  bool empty() const;
+    bool empty() const;
 
-  /**
+    /**
   @brief queries if the task has a work assigned
 
   @return `true` if the task has a work assigned (not placeholder); otherwise `false`
@@ -1047,9 +1046,9 @@ class Task {
   assert(task.has_work() == true);
   @endcode
   */
-  bool has_work() const;
+    bool has_work() const;
 
-  /**
+    /**
   @brief applies an visitor callable to each successor of the task
   
   @tparam V a callable type (function, lambda, etc.) that accepts a tf::Task handle
@@ -1071,10 +1070,10 @@ class Task {
   @endcode
 
   */
-  template <typename V>
-  void for_each_successor(V&& visitor) const;
+    template<typename V>
+    void for_each_successor(V&& visitor) const;
 
-  /**
+    /**
   @brief applies an visitor callable to each predecessor of the task
   
   @tparam V a callable type (function, lambda, etc.) that accepts a tf::Task handle
@@ -1095,10 +1094,10 @@ class Task {
   });
   @endcode
   */
-  template <typename V>
-  void for_each_predecessor(V&& visitor) const;
+    template<typename V>
+    void for_each_predecessor(V&& visitor) const;
 
-  /**
+    /**
   @brief applies an visitor callable to each subflow task
 
   @tparam V a callable type (function, lambda, etc.) that accepts a tf::Task handle
@@ -1118,10 +1117,10 @@ class Task {
   });
   @endcode
   */
-  template <typename V>
-  void for_each_subflow_task(V&& visitor) const;
+    template<typename V>
+    void for_each_subflow_task(V&& visitor) const;
 
-  /**
+    /**
   @brief obtains a hash value of the underlying node
 
   @return the hash value of the underlying node
@@ -1133,9 +1132,9 @@ class Task {
   std::cout << "hash value of task is " << task.hash_value() << '\n';
   @endcode
   */
-  size_t hash_value() const;
+    size_t hash_value() const;
 
-  /**
+    /**
   @brief returns the task type
 
   A task can be one of the types defined in tf::TaskType and can be printed in 
@@ -1147,9 +1146,9 @@ class Task {
   @endcode
 
   */
-  TaskType type() const;
+    TaskType type() const;
 
-  /**
+    /**
   @brief dumps the task through an output stream
 
   The method dumps the name and the type of this task through the given output stream.
@@ -1158,9 +1157,9 @@ class Task {
   task.dump(std::cout);
   @endcode
   */
-  void dump(std::ostream& ostream) const;
+    void dump(std::ostream& ostream) const;
 
-  /**
+    /**
   @brief queries pointer to user data
 
   @return C-styled pointer to the attached user data by tf::Task::data(void* data)
@@ -1187,9 +1186,9 @@ class Task {
   }
   @endcode
   */
-  void* data() const;
+    void* data() const;
 
-  /**
+    /**
   @brief retrieves the exception pointer of this task
   
   This method retrieves the exception pointer of this task 
@@ -1229,297 +1228,299 @@ class Task {
   assert((B.exception_ptr() != nullptr) != (C.exception_ptr() != nullptr));
   @endcode
   */
-  std::exception_ptr exception_ptr() const;
-  
-  /**
+    std::exception_ptr exception_ptr() const;
+
+    /**
   @brief queries if the task has an exception pointer
 
   The method checks whether the task holds a pointer to a silently caught exception.
   */
-  bool has_exception_ptr() const;
+    bool has_exception_ptr() const;
 
-  private:
+    private:
 
-  Task(Node*);
+    Task(Node*);
 
-  Node* _node {nullptr};
+    Node* _node{nullptr};
 };
 
 // Constructor
-inline Task::Task(Node* node) : _node {node} {
-}
+inline Task::Task(Node* node): _node{node} { }
 
 // Constructor
-inline Task::Task(const Task& rhs) : _node {rhs._node} {
-}
+inline Task::Task(const Task& rhs): _node{rhs._node} { }
 
 // Function: precede
-template <typename... Ts>
+template<typename... Ts>
 Task& Task::precede(Ts&&... tasks) {
-  (_node->_precede(tasks._node), ...);
-  //_precede(std::forward<Ts>(tasks)...);
-  return *this;
+    (_node->_precede(tasks._node), ...);
+    //_precede(std::forward<Ts>(tasks)...);
+    return *this;
 }
 
 // Function: succeed
-template <typename... Ts>
+template<typename... Ts>
 Task& Task::succeed(Ts&&... tasks) {
-  (tasks._node->_precede(_node), ...);
-  //_succeed(std::forward<Ts>(tasks)...);
-  return *this;
+    (tasks._node->_precede(_node), ...);
+    //_succeed(std::forward<Ts>(tasks)...);
+    return *this;
 }
 
 // Function: remove_predecessors
-template <typename... Ts>
+template<typename... Ts>
 Task& Task::remove_predecessors(Ts&&... tasks) {
-  (tasks._node->_remove_successors(_node), ...);
-  (_node->_remove_predecessors(tasks._node), ...);
-  return *this;
+    (tasks._node->_remove_successors(_node), ...);
+    (_node->_remove_predecessors(tasks._node), ...);
+    return *this;
 }
 
 // Function: remove_successors
-template <typename... Ts>
+template<typename... Ts>
 Task& Task::remove_successors(Ts&&... tasks) {
-  (_node->_remove_successors(tasks._node), ...);
-  (tasks._node->_remove_predecessors(_node), ...);
-  return *this;
+    (_node->_remove_successors(tasks._node), ...);
+    (tasks._node->_remove_predecessors(_node), ...);
+    return *this;
 }
 
 // Function: composed_of
-template <GraphLike T>
+template<GraphLike T>
 Task& Task::composed_of(T& target) {
-  _node->_handle.emplace<Node::Module>(retrieve_graph(target));
-  return *this;
+    _node->_handle.emplace<Node::Module>(retrieve_graph(target));
+    return *this;
 }
 
 // Function: adopt
 inline Task& Task::adopt(Graph&& graph) {
-  _node->_handle.emplace<Node::AdoptedModule>(std::move(graph));
-  return *this;
+    _node->_handle.emplace<Node::AdoptedModule>(std::move(graph));
+    return *this;
 }
 
 // Operator =
-inline Task& Task::operator = (const Task& rhs) {
-  _node = rhs._node;
-  return *this;
+inline Task& Task::operator=(const Task& rhs) {
+    _node = rhs._node;
+    return *this;
 }
 
 // Operator =
-inline Task& Task::operator = (std::nullptr_t ptr) {
-  _node = ptr;
-  return *this;
+inline Task& Task::operator=(std::nullptr_t ptr) {
+    _node = ptr;
+    return *this;
 }
 
 // Operator ==
-inline bool Task::operator == (const Task& rhs) const {
-  return _node == rhs._node;
+inline bool Task::operator==(const Task& rhs) const {
+    return _node == rhs._node;
 }
 
 // Operator !=
-inline bool Task::operator != (const Task& rhs) const {
-  return _node != rhs._node;
+inline bool Task::operator!=(const Task& rhs) const {
+    return _node != rhs._node;
 }
 
 // Function: name
 inline Task& Task::name(const std::string& name) {
-  _node->_name = name;
-  return *this;
+    _node->_name = name;
+    return *this;
 }
 
 // Function: acquire
 inline Task& Task::acquire(Semaphore& s) {
-  if(!_node->_semaphores) {
-    _node->_semaphores = std::make_unique<Node::Semaphores>();
-  }
-  _node->_semaphores->to_acquire.push_back(&s);
-  return *this;
+    if (!_node->_semaphores) {
+        _node->_semaphores = std::make_unique<Node::Semaphores>();
+    }
+    _node->_semaphores->to_acquire.push_back(&s);
+    return *this;
 }
 
 // Function: acquire
-template <typename I>
+template<typename I>
 Task& Task::acquire(I first, I last) {
-  if(!_node->_semaphores) {
-    _node->_semaphores = std::make_unique<Node::Semaphores>();
-  }
-  _node->_semaphores->to_acquire.reserve(
-    _node->_semaphores->to_acquire.size() + std::distance(first, last)
-  );
-  for(auto s = first; s != last; ++s){
-    _node->_semaphores->to_acquire.push_back(&(*s));
-  }
-  return *this;
+    if (!_node->_semaphores) {
+        _node->_semaphores = std::make_unique<Node::Semaphores>();
+    }
+    _node->_semaphores->to_acquire.reserve(_node->_semaphores->to_acquire.size() + std::distance(first, last));
+    for (auto s = first; s != last; ++s) {
+        _node->_semaphores->to_acquire.push_back(&(*s));
+    }
+    return *this;
 }
 
 // Function: release
 inline Task& Task::release(Semaphore& s) {
-  if(!_node->_semaphores) {
-    _node->_semaphores = std::make_unique<Node::Semaphores>();
-  }
-  _node->_semaphores->to_release.push_back(&s);
-  return *this;
+    if (!_node->_semaphores) {
+        _node->_semaphores = std::make_unique<Node::Semaphores>();
+    }
+    _node->_semaphores->to_release.push_back(&s);
+    return *this;
 }
 
 // Function: release
-template <typename I>
+template<typename I>
 Task& Task::release(I first, I last) {
-  if(!_node->_semaphores) {
-    _node->_semaphores = std::make_unique<Node::Semaphores>();
-  }
-  _node->_semaphores->to_release.reserve(
-    _node->_semaphores->to_release.size() + std::distance(first, last)
-  );
-  for(auto s = first; s != last; ++s) {
-    _node->_semaphores->to_release.push_back(&(*s));
-  }
-  return *this;
+    if (!_node->_semaphores) {
+        _node->_semaphores = std::make_unique<Node::Semaphores>();
+    }
+    _node->_semaphores->to_release.reserve(_node->_semaphores->to_release.size() + std::distance(first, last));
+    for (auto s = first; s != last; ++s) {
+        _node->_semaphores->to_release.push_back(&(*s));
+    }
+    return *this;
 }
 
 // Procedure: reset
 inline void Task::reset() {
-  _node = nullptr;
+    _node = nullptr;
 }
 
 // Procedure: reset_work
 inline void Task::reset_work() {
-  _node->_handle.emplace<std::monostate>();
+    _node->_handle.emplace<std::monostate>();
 }
 
 // Function: name
 inline const std::string& Task::name() const {
-  return _node->_name;
+    return _node->_name;
 }
 
 // Function: num_predecessors
 inline size_t Task::num_predecessors() const {
-  return _node->num_predecessors();
+    return _node->num_predecessors();
 }
 
 // Function: num_strong_dependencies
 inline size_t Task::num_strong_dependencies() const {
-  return _node->num_strong_dependencies();
+    return _node->num_strong_dependencies();
 }
 
 // Function: num_weak_dependencies
 inline size_t Task::num_weak_dependencies() const {
-  return _node->num_weak_dependencies();
+    return _node->num_weak_dependencies();
 }
 
 // Function: num_successors
 inline size_t Task::num_successors() const {
-  return _node->num_successors();
+    return _node->num_successors();
 }
 
 // Function: empty
 inline bool Task::empty() const {
-  return _node == nullptr;
+    return _node == nullptr;
 }
 
 // Function: has_work
 inline bool Task::has_work() const {
-  return _node ? _node->_handle.index() != 0 : false;
+    return _node ? _node->_handle.index() != 0 : false;
 }
 
 // Function: exception
 inline std::exception_ptr Task::exception_ptr() const {
-  return _node ? _node->_exception_ptr : nullptr;
+    return _node ? _node->_exception_ptr : nullptr;
 }
 
 // Function: has_exception
 inline bool Task::has_exception_ptr() const {
-  return _node ? (_node->_exception_ptr != nullptr) : false;
+    return _node ? (_node->_exception_ptr != nullptr) : false;
 }
 
 // Function: task_type
 inline TaskType Task::type() const {
-  switch(_node->_handle.index()) {
-    case Node::PLACEHOLDER:           return TaskType::PLACEHOLDER;
-    case Node::STATIC:                return TaskType::STATIC;
-    case Node::RUNTIME:               return TaskType::RUNTIME;
-    case Node::NONPREEMPTIVE_RUNTIME: return TaskType::RUNTIME;
-    case Node::SUBFLOW:               return TaskType::SUBFLOW;
-    case Node::CONDITION:             return TaskType::CONDITION;
-    case Node::MULTI_CONDITION:       return TaskType::CONDITION;
-    case Node::MODULE:                return TaskType::MODULE;
-    case Node::ADOPTED_MODULE:        return TaskType::MODULE;
-    case Node::ASYNC:                 return TaskType::ASYNC;
-    case Node::DEPENDENT_ASYNC:       return TaskType::ASYNC;
-    default:                          return TaskType::UNDEFINED;
-  }
+    switch (_node->_handle.index()) {
+    case Node::PLACEHOLDER:
+        return TaskType::PLACEHOLDER;
+    case Node::STATIC:
+        return TaskType::STATIC;
+    case Node::RUNTIME:
+        return TaskType::RUNTIME;
+    case Node::NONPREEMPTIVE_RUNTIME:
+        return TaskType::RUNTIME;
+    case Node::SUBFLOW:
+        return TaskType::SUBFLOW;
+    case Node::CONDITION:
+        return TaskType::CONDITION;
+    case Node::MULTI_CONDITION:
+        return TaskType::CONDITION;
+    case Node::MODULE:
+        return TaskType::MODULE;
+    case Node::ADOPTED_MODULE:
+        return TaskType::MODULE;
+    case Node::ASYNC:
+        return TaskType::ASYNC;
+    case Node::DEPENDENT_ASYNC:
+        return TaskType::ASYNC;
+    default:
+        return TaskType::UNDEFINED;
+    }
 }
 
 // Function: for_each_successor
-template <typename V>
+template<typename V>
 void Task::for_each_successor(V&& visitor) const {
-  for(size_t i=0; i<_node->_num_successors; ++i) {
-    visitor(Task(_node->_edges[i]));
-  }
+    for (size_t i = 0; i < _node->_num_successors; ++i) {
+        visitor(Task(_node->_edges[i]));
+    }
 }
 
 // Function: for_each_predecessor
-template <typename V>
+template<typename V>
 void Task::for_each_predecessor(V&& visitor) const {
-  for(size_t i=_node->_num_successors; i<_node->_edges.size(); ++i) {
-    visitor(Task(_node->_edges[i]));
-  }
+    for (size_t i = _node->_num_successors; i < _node->_edges.size(); ++i) {
+        visitor(Task(_node->_edges[i]));
+    }
 }
 
 // Function: for_each_subflow_task
-template <typename V>
+template<typename V>
 void Task::for_each_subflow_task(V&& visitor) const {
-  if(auto ptr = std::get_if<Node::Subflow>(&_node->_handle); ptr) {
-    for(auto itr = ptr->subgraph.begin(); itr != ptr->subgraph.end(); ++itr) {
-      visitor(Task(*itr));
+    if (auto ptr = std::get_if<Node::Subflow>(&_node->_handle); ptr) {
+        for (auto itr = ptr->subgraph.begin(); itr != ptr->subgraph.end(); ++itr) {
+            visitor(Task(*itr));
+        }
     }
-  }
 }
 
 // Function: hash_value
 inline size_t Task::hash_value() const {
-  return std::hash<Node*>{}(_node);
+    return std::hash<Node*>{}(_node);
 }
 
 // Procedure: dump
 inline void Task::dump(std::ostream& os) const {
-  os << "task ";
-  if(name().empty()) os << _node;
-  else os << name();
-  os << " [type=" << to_string(type()) << ']';
+    os << "task ";
+    if (name().empty())
+        os << _node;
+    else
+        os << name();
+    os << " [type=" << to_string(type()) << ']';
 }
 
 // Function: work
-template <typename C>
+template<typename C>
 Task& Task::work(C&& c) {
-
-  if constexpr(is_static_task_v<C>) {
-    _node->_handle.emplace<Node::Static>(std::forward<C>(c));
-  }
-  else if constexpr(is_runtime_task_v<C>) {
-    _node->_handle.emplace<Node::Runtime>(std::forward<C>(c));
-  }
-  else if constexpr(is_subflow_task_v<C>) {
-    _node->_handle.emplace<Node::Subflow>(std::forward<C>(c));
-  }
-  else if constexpr(is_condition_task_v<C>) {
-    _node->_handle.emplace<Node::Condition>(std::forward<C>(c));
-  }
-  else if constexpr(is_multi_condition_task_v<C>) {
-    _node->_handle.emplace<Node::MultiCondition>(std::forward<C>(c));
-  }
-  else {
-    static_assert(dependent_false_v<C>, "invalid task callable");
-  }
-  return *this;
+    if constexpr (is_static_task_v<C>) {
+        _node->_handle.emplace<Node::Static>(std::forward<C>(c));
+    } else if constexpr (is_runtime_task_v<C>) {
+        _node->_handle.emplace<Node::Runtime>(std::forward<C>(c));
+    } else if constexpr (is_subflow_task_v<C>) {
+        _node->_handle.emplace<Node::Subflow>(std::forward<C>(c));
+    } else if constexpr (is_condition_task_v<C>) {
+        _node->_handle.emplace<Node::Condition>(std::forward<C>(c));
+    } else if constexpr (is_multi_condition_task_v<C>) {
+        _node->_handle.emplace<Node::MultiCondition>(std::forward<C>(c));
+    } else {
+        static_assert(dependent_false_v<C>, "invalid task callable");
+    }
+    return *this;
 }
 
 // Function: data
 inline void* Task::data() const {
-  return _node->_data;
+    return _node->_data;
 }
 
 // Function: data
 inline Task& Task::data(void* data) {
-  _node->_data = data;
-  return *this;
+    _node->_data = data;
+    return *this;
 }
 
 // ----------------------------------------------------------------------------
@@ -1529,9 +1530,9 @@ inline Task& Task::data(void* data) {
 /**
 @brief overload of ostream inserter operator for Task
 */
-inline std::ostream& operator << (std::ostream& os, const Task& task) {
-  task.dump(os);
-  return os;
+inline std::ostream& operator<<(std::ostream& os, const Task& task) {
+    task.dump(os);
+    return os;
 }
 
 // ----------------------------------------------------------------------------
@@ -1543,38 +1544,38 @@ inline std::ostream& operator << (std::ostream& os, const Task& task) {
 
 @brief class to access task information from the observer interface
 */
-class TaskView {
+class TaskView
+{
+    friend class Executor;
 
-  friend class Executor;
+    public:
 
-  public:
-
-  /**
+    /**
   @brief queries the name of the task
   */
-  const std::string& name() const;
+    const std::string& name() const;
 
-  /**
+    /**
   @brief queries the number of successors of the task
   */
-  size_t num_successors() const;
+    size_t num_successors() const;
 
-  /**
+    /**
   @brief queries the number of predecessors of the task
   */
-  size_t num_predecessors() const;
+    size_t num_predecessors() const;
 
-  /**
+    /**
   @brief queries the number of strong dependencies of the task
   */
-  size_t num_strong_dependencies() const;
+    size_t num_strong_dependencies() const;
 
-  /**
+    /**
   @brief queries the number of weak dependencies of the task
   */
-  size_t num_weak_dependencies() const;
+    size_t num_weak_dependencies() const;
 
-  /**
+    /**
   @brief applies an visitor callable to each successor of the task
   
   @tparam V a callable type (function, lambda, etc.) that accepts a tf::Task handle
@@ -1582,10 +1583,10 @@ class TaskView {
 
   This method allows you to traverse and inspect successor tasks of this task.
   */
-  template <typename V>
-  void for_each_successor(V&& visitor) const;
+    template<typename V>
+    void for_each_successor(V&& visitor) const;
 
-  /**
+    /**
   @brief applies an visitor callable to each predecessor of the task
   
   @tparam V a callable type (function, lambda, etc.) that accepts a tf::Task handle
@@ -1593,102 +1594,113 @@ class TaskView {
 
   This method allows you to traverse and inspect predecessor tasks of this task.
   */
-  template <typename V>
-  void for_each_predecessor(V&& visitor) const;
+    template<typename V>
+    void for_each_predecessor(V&& visitor) const;
 
-  /**
+    /**
   @brief queries the task type
   */
-  TaskType type() const;
+    TaskType type() const;
 
-  /**
+    /**
   @brief obtains a hash value of the underlying node
   */
-  size_t hash_value() const;
+    size_t hash_value() const;
 
-  private:
+    private:
 
-  TaskView(const Node&);
-  TaskView(const TaskView&) = default;
+    TaskView(const Node&);
+    TaskView(const TaskView&) = default;
 
-  const Node& _node;
+    const Node& _node;
 };
 
 // Constructor
-inline TaskView::TaskView(const Node& node) : _node {node} {
-}
+inline TaskView::TaskView(const Node& node): _node{node} { }
 
 // Function: name
 inline const std::string& TaskView::name() const {
-  return _node._name;
+    return _node._name;
 }
 
 // Function: num_predecessors
 inline size_t TaskView::num_predecessors() const {
-  return _node.num_predecessors();
+    return _node.num_predecessors();
 }
 
 // Function: num_strong_dependencies
 inline size_t TaskView::num_strong_dependencies() const {
-  return _node.num_strong_dependencies();
+    return _node.num_strong_dependencies();
 }
 
 // Function: num_weak_dependencies
 inline size_t TaskView::num_weak_dependencies() const {
-  return _node.num_weak_dependencies();
+    return _node.num_weak_dependencies();
 }
 
 // Function: num_successors
 inline size_t TaskView::num_successors() const {
-  return _node.num_successors();
+    return _node.num_successors();
 }
 
 // Function: type
 inline TaskType TaskView::type() const {
-  switch(_node._handle.index()) {
-    case Node::PLACEHOLDER:           return TaskType::PLACEHOLDER;
-    case Node::STATIC:                return TaskType::STATIC;
-    case Node::RUNTIME:               return TaskType::RUNTIME;
-    case Node::NONPREEMPTIVE_RUNTIME: return TaskType::RUNTIME;
-    case Node::SUBFLOW:               return TaskType::SUBFLOW;
-    case Node::CONDITION:             return TaskType::CONDITION;
-    case Node::MULTI_CONDITION:       return TaskType::CONDITION;
-    case Node::MODULE:                return TaskType::MODULE;
-    case Node::ADOPTED_MODULE:        return TaskType::MODULE;
-    case Node::ASYNC:                 return TaskType::ASYNC;
-    case Node::DEPENDENT_ASYNC:       return TaskType::ASYNC;
-    default:                          return TaskType::UNDEFINED;
-  }
+    switch (_node._handle.index()) {
+    case Node::PLACEHOLDER:
+        return TaskType::PLACEHOLDER;
+    case Node::STATIC:
+        return TaskType::STATIC;
+    case Node::RUNTIME:
+        return TaskType::RUNTIME;
+    case Node::NONPREEMPTIVE_RUNTIME:
+        return TaskType::RUNTIME;
+    case Node::SUBFLOW:
+        return TaskType::SUBFLOW;
+    case Node::CONDITION:
+        return TaskType::CONDITION;
+    case Node::MULTI_CONDITION:
+        return TaskType::CONDITION;
+    case Node::MODULE:
+        return TaskType::MODULE;
+    case Node::ADOPTED_MODULE:
+        return TaskType::MODULE;
+    case Node::ASYNC:
+        return TaskType::ASYNC;
+    case Node::DEPENDENT_ASYNC:
+        return TaskType::ASYNC;
+    default:
+        return TaskType::UNDEFINED;
+    }
 }
 
 // Function: hash_value
 inline size_t TaskView::hash_value() const {
-  return std::hash<const Node*>{}(&_node);
+    return std::hash<const Node*>{}(&_node);
 }
 
 // Function: for_each_successor
-template <typename V>
+template<typename V>
 void TaskView::for_each_successor(V&& visitor) const {
-  for(size_t i=0; i<_node._num_successors; ++i) {
-    visitor(TaskView(*_node._edges[i]));
-  }
-  //for(size_t i=0; i<_node._successors.size(); ++i) {
-  //  visitor(TaskView(*_node._successors[i]));
-  //}
+    for (size_t i = 0; i < _node._num_successors; ++i) {
+        visitor(TaskView(*_node._edges[i]));
+    }
+    //for(size_t i=0; i<_node._successors.size(); ++i) {
+    //  visitor(TaskView(*_node._successors[i]));
+    //}
 }
 
 // Function: for_each_predecessor
-template <typename V>
+template<typename V>
 void TaskView::for_each_predecessor(V&& visitor) const {
-  for(size_t i=_node._num_successors; i<_node._edges.size(); ++i) {
-    visitor(TaskView(*_node._edges[i]));
-  }
-  //for(size_t i=0; i<_node._predecessors.size(); ++i) {
-  //  visitor(TaskView(*_node._predecessors[i]));
-  //}
+    for (size_t i = _node._num_successors; i < _node._edges.size(); ++i) {
+        visitor(TaskView(*_node._edges[i]));
+    }
+    //for(size_t i=0; i<_node._predecessors.size(); ++i) {
+    //  visitor(TaskView(*_node._predecessors[i]));
+    //}
 }
 
-}  // end of namespace tf. ----------------------------------------------------
+}  // namespace tf
 
 namespace std {
 
@@ -1742,13 +1754,13 @@ assert(task_set.size() == 2);  // task1_copy is same node as task1, no new inser
 
 @see tf::Task::hash_value() for obtaining the hash value directly.
 */
-template <>
-struct hash<tf::Task> {
-  auto operator() (const tf::Task& task) const noexcept {
-    return task.hash_value();
-  }
+template<>
+struct hash<tf::Task>
+{
+    auto operator()(const tf::Task& task) const noexcept {
+        return task.hash_value();
+    }
 };
-
 
 
 /**
@@ -1804,11 +1816,12 @@ assert(task_map[view1_copy] == 10);  // view1_copy views same node as view1
 
 @see tf::TaskView::hash_value() for obtaining the hash value directly.
 */
-template <>
-struct hash<tf::TaskView> {
-  auto operator() (const tf::TaskView& task_view) const noexcept {
-    return task_view.hash_value();
-  }
+template<>
+struct hash<tf::TaskView>
+{
+    auto operator()(const tf::TaskView& task_view) const noexcept {
+        return task_view.hash_value();
+    }
 };
 
-}  // end of namespace std ----------------------------------------------------
+}  // namespace std

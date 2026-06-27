@@ -1,35 +1,34 @@
 #pragma once
 
-#include <bit>
-
 #include "../utility/macros.hpp"
 #include "../utility/traits.hpp"
+#include <bit>
 
 /**
 @file wsq.hpp
 @brief work-stealing queue (wsq) include file
 */
 
-#ifndef TF_DEFAULT_BOUNDED_TASK_QUEUE_LOG_SIZE 
-  /**
+#ifndef TF_DEFAULT_BOUNDED_TASK_QUEUE_LOG_SIZE
+    /**
   @def TF_DEFAULT_BOUNDED_TASK_QUEUE_LOG_SIZE
   
   This macro defines the default size of the bounded task queue in Log2. 
   Bounded task queue is used by each worker.
   By default, the value is set to 8, allowing the queue to hold 256 tasks.
   */
-  #define TF_DEFAULT_BOUNDED_TASK_QUEUE_LOG_SIZE 8
+    #define TF_DEFAULT_BOUNDED_TASK_QUEUE_LOG_SIZE 8
 #endif
 
-#ifndef TF_DEFAULT_UNBOUNDED_TASK_QUEUE_LOG_SIZE 
-  /**
+#ifndef TF_DEFAULT_UNBOUNDED_TASK_QUEUE_LOG_SIZE
+    /**
   @def TF_DEFAULT_UNBOUNDED_TASK_QUEUE_LOG_SIZE
   
   This macro defines the default size of the unbounded task queue in Log2.
   Unbounded task queue is used by the executor as an overflow region.
   By default, the value is set to 10, allowing the queue to hold 1024 tasks initially.
   */
-  #define TF_DEFAULT_UNBOUNDED_TASK_QUEUE_LOG_SIZE 10
+    #define TF_DEFAULT_UNBOUNDED_TASK_QUEUE_LOG_SIZE 10
 #endif
 
 namespace tf {
@@ -63,13 +62,13 @@ For pointer types @c T, returns @c nullptr. For non-pointer types, returns
 @c std::nullopt. A steal operation returning this value means no task could
 be stolen (either the queue was empty or the CAS was lost to another thief).
 */
-template <typename T>
+template<typename T>
 constexpr auto wsq_empty_value() {
-  if constexpr (std::is_pointer_v<T>) {
-    return T{nullptr};
-  } else {
-    return std::optional<T>{std::nullopt};
-  }
+    if constexpr (std::is_pointer_v<T>) {
+        return T{nullptr};
+    } else {
+        return std::optional<T>{std::nullopt};
+    }
 }
 
 // ----------------------------------------------------------------------------
@@ -101,73 +100,68 @@ Unlike bounded queues, this queue automatically grows its internal
 storage as needed, allowing it to accommodate an arbitrary number of
 tasks without a fixed capacity limit.
 */
-template <typename T>
-class UnboundedWSQ {
+template<typename T>
+class UnboundedWSQ
+{
+    struct Array
+    {
+        size_t          C;
+        size_t          M;
+        std::atomic<T>* S;
 
-  struct Array {
+        explicit Array(size_t c): C{c}, M{c - 1}, S{new std::atomic<T>[C]} { }
 
-    size_t C;
-    size_t M;
-    std::atomic<T>* S;
+        ~Array() {
+            delete[] S;
+        }
 
-    explicit Array(size_t c) :
-      C {c},
-      M {c-1},
-      S {new std::atomic<T>[C]} {
-    }
+        size_t capacity() const noexcept {
+            return C;
+        }
 
-    ~Array() {
-      delete [] S;
-    }
+        void push(int64_t i, T o) noexcept {
+            S[i & M].store(o, std::memory_order_relaxed);
+        }
 
-    size_t capacity() const noexcept {
-      return C;
-    }
+        T pop(int64_t i) noexcept {
+            return S[i & M].load(std::memory_order_relaxed);
+        }
 
-    void push(int64_t i, T o) noexcept {
-      S[i & M].store(o, std::memory_order_relaxed);
-    }
+        Array* resize(int64_t b, int64_t t) {
+            Array* ptr = new Array(2 * C);
+            for (int64_t i = t; i != b; ++i) {
+                ptr->push(i, pop(i));
+            }
+            return ptr;
+        }
 
-    T pop(int64_t i) noexcept {
-      return S[i & M].load(std::memory_order_relaxed);
-    }
+        Array* resize(int64_t b, int64_t t, size_t N) {
+            // assert(N>0);
+            Array* ptr = new Array(std::bit_ceil(C + N));
+            for (int64_t i = t; i != b; ++i) {
+                ptr->push(i, pop(i));
+            }
+            return ptr;
+        }
+    };
 
-    Array* resize(int64_t b, int64_t t) {
-      Array* ptr = new Array(2*C);
-      for(int64_t i=t; i!=b; ++i) {
-        ptr->push(i, pop(i));
-      }
-      return ptr;
-    }
+    alignas(TF_CACHELINE_SIZE) std::atomic<int64_t> _top;
+    alignas(TF_CACHELINE_SIZE) std::atomic<int64_t> _bottom;
 
-    Array* resize(int64_t b, int64_t t, size_t N) {
-      // assert(N>0);
-      Array* ptr = new Array(std::bit_ceil(C + N));
-      for(int64_t i=t; i!=b; ++i) {
-        ptr->push(i, pop(i));
-      }
-      return ptr;
-    }
+    // Owner-private cached upper bound on _top.  Never read by thieves.
+    // Because _top is never decremented, the real occupancy can only be
+    // smaller than what is computed using this cached value, so using it
+    // for the overflow check is always safe.
+    int64_t _cached_top{0};
 
-  };
+    // _array on its own cache line: avoids false-sharing with _bottom when
+    // thieves load _array (consume) after reading _bottom (acquire).
+    alignas(TF_CACHELINE_SIZE) std::atomic<Array*> _array;
+    std::vector<Array*> _garbage;
 
-  alignas(TF_CACHELINE_SIZE) std::atomic<int64_t> _top;
-  alignas(TF_CACHELINE_SIZE) std::atomic<int64_t> _bottom;
-  
-  // Owner-private cached upper bound on _top.  Never read by thieves.
-  // Because _top is never decremented, the real occupancy can only be
-  // smaller than what is computed using this cached value, so using it
-  // for the overflow check is always safe.
-  int64_t _cached_top {0};
+    public:
 
-  // _array on its own cache line: avoids false-sharing with _bottom when
-  // thieves load _array (consume) after reading _bottom (acquire).
-  alignas(TF_CACHELINE_SIZE) std::atomic<Array*> _array;
-  std::vector<Array*> _garbage;
-
-  public:
-  
-  /**
+    /**
   @brief the return type of queue operations
   
   `value_type` represents the type returned by `pop` and `steal` operations.
@@ -183,9 +177,9 @@ class UnboundedWSQ {
   This design avoids the overhead of `std::optional` for pointer types
   while providing a uniform empty-result semantics.
   */
-  using value_type = std::conditional_t<std::is_pointer_v<T>, T, std::optional<T>>;
+    using value_type = std::conditional_t<std::is_pointer_v<T>, T, std::optional<T>>;
 
-  /**
+    /**
   @brief constructs the queue with the given size in the base-2 logarithm
 
   @param LogSize the base-2 logarithm of the queue size
@@ -195,14 +189,14 @@ class UnboundedWSQ {
   assert(wsq.capacity() == 1024);
   @endcode
   */
-  explicit UnboundedWSQ(int64_t LogSize = TF_DEFAULT_UNBOUNDED_TASK_QUEUE_LOG_SIZE);
+    explicit UnboundedWSQ(int64_t LogSize = TF_DEFAULT_UNBOUNDED_TASK_QUEUE_LOG_SIZE);
 
-  /**
+    /**
   @brief destructs the queue
   */
-  ~UnboundedWSQ();
+    ~UnboundedWSQ();
 
-  /**
+    /**
   @brief queries if the queue is empty at the time of this call
   
   @code{.cpp}
@@ -212,9 +206,9 @@ class UnboundedWSQ {
   assert(wsq.empty() == false);
   @endcode
   */
-  bool empty() const noexcept;
+    bool empty() const noexcept;
 
-  /**
+    /**
   @brief queries the number of items at the time of this call
   
   @code{.cpp}
@@ -224,9 +218,9 @@ class UnboundedWSQ {
   assert(wsq.size() == 1);
   @endcode
   */
-  size_t size() const noexcept;
+    size_t size() const noexcept;
 
-  /**
+    /**
   @brief queries the capacity of the queue
   
   @code{.cpp}
@@ -239,9 +233,9 @@ class UnboundedWSQ {
   assert(wsq.size() == 1025);
   @endcode
   */
-  size_t capacity() const noexcept;
-  
-  /**
+    size_t capacity() const noexcept;
+
+    /**
   @brief inserts an item to the queue
 
   @param item the item to push to the queue
@@ -261,9 +255,9 @@ class UnboundedWSQ {
   
   Only the owner thread can insert an item to the queue.
   */
-  void push(T item);
-  
-  /**
+    void push(T item);
+
+    /**
   @brief tries to insert a batch of items into the queue
 
   @tparam I input iterator type
@@ -290,10 +284,10 @@ class UnboundedWSQ {
   
   Only the owner thread can insert an item to the queue.
   */
-  template <typename I>
-  void bulk_push(I& first, size_t N);
+    template<typename I>
+    void bulk_push(I& first, size_t N);
 
-  /**
+    /**
   @brief pops out an item from the queue
 
   This method pops an item from the queue.
@@ -313,9 +307,9 @@ class UnboundedWSQ {
   
   Only the owner thread can pop out an item from the queue.
   */
-  value_type pop();
+    value_type pop();
 
-  /**
+    /**
   @brief steals an item from the queue
 
   Any threads can try to steal an item from the queue.
@@ -335,9 +329,9 @@ class UnboundedWSQ {
 
   Multiple threads can simultaneously steal items from the queue.
   */
-  value_type steal();
-  
-  /**
+    value_type steal();
+
+    /**
   @brief returns the empty sentinel value for the queue element type
   
   This function provides a type-appropriate empty value used to indicate
@@ -349,181 +343,172 @@ class UnboundedWSQ {
   
   @return an empty `value_type` representing the absence of an element.
   */
-  static constexpr auto empty_value()     { return wsq_empty_value<T>();     }
+    static constexpr auto empty_value() {
+        return wsq_empty_value<T>();
+    }
 
-  private:
+    private:
 
-  Array* _resize_array(Array* a, int64_t b, int64_t t);
-  Array* _resize_array(Array* a, int64_t b, int64_t t, size_t N);
+    Array* _resize_array(Array* a, int64_t b, int64_t t);
+    Array* _resize_array(Array* a, int64_t b, int64_t t, size_t N);
 };
 
 // Constructor
-template <typename T>
+template<typename T>
 UnboundedWSQ<T>::UnboundedWSQ(int64_t LogSize) {
-  _top.store(0, std::memory_order_relaxed);
-  _bottom.store(0, std::memory_order_relaxed);
-  _array.store(new Array{(size_t{1} << LogSize)}, std::memory_order_relaxed);
-  _garbage.reserve(32);
+    _top.store(0, std::memory_order_relaxed);
+    _bottom.store(0, std::memory_order_relaxed);
+    _array.store(new Array{(size_t{1} << LogSize)}, std::memory_order_relaxed);
+    _garbage.reserve(32);
 }
 
 // Destructor
-template <typename T>
+template<typename T>
 UnboundedWSQ<T>::~UnboundedWSQ() {
-  for(auto a : _garbage) {
-    delete a;
-  }
-  delete _array.load();
+    for (auto a: _garbage) {
+        delete a;
+    }
+    delete _array.load();
 }
 
 // Function: empty
-template <typename T>
+template<typename T>
 bool UnboundedWSQ<T>::empty() const noexcept {
-  int64_t t = _top.load(std::memory_order_relaxed);
-  int64_t b = _bottom.load(std::memory_order_relaxed);
-  return (b <= t);
+    int64_t t = _top.load(std::memory_order_relaxed);
+    int64_t b = _bottom.load(std::memory_order_relaxed);
+    return (b <= t);
 }
 
 // Function: size
-template <typename T>
+template<typename T>
 size_t UnboundedWSQ<T>::size() const noexcept {
-  int64_t t = _top.load(std::memory_order_relaxed);
-  int64_t b = _bottom.load(std::memory_order_relaxed);
-  return static_cast<size_t>(b >= t ? b - t : 0);
+    int64_t t = _top.load(std::memory_order_relaxed);
+    int64_t b = _bottom.load(std::memory_order_relaxed);
+    return static_cast<size_t>(b >= t ? b - t : 0);
 }
 
 // Function: push
-template <typename T>
+template<typename T>
 void UnboundedWSQ<T>::push(T o) {
+    int64_t b = _bottom.load(std::memory_order_relaxed);
+    Array*  a = _array.load(std::memory_order_relaxed);
 
-  int64_t b = _bottom.load(std::memory_order_relaxed);
-  Array* a = _array.load(std::memory_order_relaxed);
-
-  // queue is full with one additional item (b-t+1)
-  if(a->capacity() < static_cast<size_t>(b - _cached_top + 1)) [[unlikely]] {
-    _cached_top = _top.load(std::memory_order_acquire);
-    if(a->capacity() < static_cast<size_t>(b - _cached_top + 1)) [[unlikely]] {
-      a = _resize_array(a, b, _cached_top);
+    // queue is full with one additional item (b-t+1)
+    if (a->capacity() < static_cast<size_t>(b - _cached_top + 1)) [[unlikely]] {
+        _cached_top = _top.load(std::memory_order_acquire);
+        if (a->capacity() < static_cast<size_t>(b - _cached_top + 1)) [[unlikely]] {
+            a = _resize_array(a, b, _cached_top);
+        }
     }
-  }
 
-  a->push(b, o);
-  std::atomic_thread_fence(std::memory_order_release);
+    a->push(b, o);
+    std::atomic_thread_fence(std::memory_order_release);
 
-  // original paper uses relaxed here but tsa complains
-  _bottom.store(b + 1, std::memory_order_release);
+    // original paper uses relaxed here but tsa complains
+    _bottom.store(b + 1, std::memory_order_release);
 }
 
 // Function: bulk_push
-template <typename T>
-template <typename I>
+template<typename T>
+template<typename I>
 void UnboundedWSQ<T>::bulk_push(I& first, size_t N) {
+    if (N == 0)
+        return;
 
-  if(N == 0) return;
+    int64_t b = _bottom.load(std::memory_order_relaxed);
+    Array*  a = _array.load(std::memory_order_relaxed);
 
-  int64_t b = _bottom.load(std::memory_order_relaxed);
-  Array* a = _array.load(std::memory_order_relaxed);
-
-  // queue is full with N additional items
-  if((b - _cached_top + N) > a->capacity()) [[unlikely]] {
-    _cached_top = _top.load(std::memory_order_acquire);
-    if((b - _cached_top + N) > a->capacity()) [[unlikely]] {
-      a = _resize_array(a, b, _cached_top, N);
+    // queue is full with N additional items
+    if ((b - _cached_top + N) > a->capacity()) [[unlikely]] {
+        _cached_top = _top.load(std::memory_order_acquire);
+        if ((b - _cached_top + N) > a->capacity()) [[unlikely]] {
+            a = _resize_array(a, b, _cached_top, N);
+        }
     }
-  }
 
-  for(size_t i=0; i<N; ++i) {
-    a->push(b++, *first++);
-  }
-  std::atomic_thread_fence(std::memory_order_release);
+    for (size_t i = 0; i < N; ++i) {
+        a->push(b++, *first++);
+    }
+    std::atomic_thread_fence(std::memory_order_release);
 
-  // original paper uses relaxed here but tsa complains
-  _bottom.store(b, std::memory_order_release);
+    // original paper uses relaxed here but tsa complains
+    _bottom.store(b, std::memory_order_release);
 }
 
 // Function: pop
-template <typename T>
-typename UnboundedWSQ<T>::value_type 
-UnboundedWSQ<T>::pop() {
+template<typename T>
+typename UnboundedWSQ<T>::value_type UnboundedWSQ<T>::pop() {
+    int64_t b = _bottom.load(std::memory_order_relaxed) - 1;
+    Array*  a = _array.load(std::memory_order_relaxed);
+    _bottom.store(b, std::memory_order_relaxed);
+    std::atomic_thread_fence(std::memory_order_seq_cst);
+    int64_t t = _top.load(std::memory_order_relaxed);
 
-  int64_t b = _bottom.load(std::memory_order_relaxed) - 1;
-  Array* a = _array.load(std::memory_order_relaxed);
-  _bottom.store(b, std::memory_order_relaxed);
-  std::atomic_thread_fence(std::memory_order_seq_cst);
-  int64_t t = _top.load(std::memory_order_relaxed);
+    //T item {nullptr};
+    auto item = empty_value();
 
-  //T item {nullptr};
-  auto item = empty_value();
-
-  if(t <= b) {
-    item = a->pop(b);
-    if(t == b) {
-      // the last item just got stolen
-      if(!_top.compare_exchange_strong(t, t+1, std::memory_order_seq_cst,
-                                               std::memory_order_relaxed)) {
-        //item = nullptr;
-        item = empty_value();
-      }
-      _bottom.store(b + 1, std::memory_order_relaxed);
+    if (t <= b) {
+        item = a->pop(b);
+        if (t == b) {
+            // the last item just got stolen
+            if (!_top.compare_exchange_strong(t, t + 1, std::memory_order_seq_cst, std::memory_order_relaxed)) {
+                //item = nullptr;
+                item = empty_value();
+            }
+            _bottom.store(b + 1, std::memory_order_relaxed);
+        }
+    } else {
+        _bottom.store(b + 1, std::memory_order_relaxed);
     }
-  }
-  else {
-    _bottom.store(b + 1, std::memory_order_relaxed);
-  }
 
-  return item;
+    return item;
 }
 
 // Function: steal
-template <typename T>
-typename UnboundedWSQ<T>::value_type 
-UnboundedWSQ<T>::steal() {
-  
-  int64_t t = _top.load(std::memory_order_acquire);
-  std::atomic_thread_fence(std::memory_order_seq_cst);
-  int64_t b = _bottom.load(std::memory_order_acquire);
+template<typename T>
+typename UnboundedWSQ<T>::value_type UnboundedWSQ<T>::steal() {
+    int64_t t = _top.load(std::memory_order_acquire);
+    std::atomic_thread_fence(std::memory_order_seq_cst);
+    int64_t b = _bottom.load(std::memory_order_acquire);
 
-  //T item {nullptr};
-  auto item = empty_value();
+    //T item {nullptr};
+    auto item = empty_value();
 
-  if(t < b) {
-    Array* a = _array.load(std::memory_order_consume);
-    item = a->pop(t);
-    if(!_top.compare_exchange_strong(t, t+1,
-                                     std::memory_order_seq_cst,
-                                     std::memory_order_relaxed)) {
-      //return nullptr;
-      return empty_value();
+    if (t < b) {
+        Array* a = _array.load(std::memory_order_consume);
+        item     = a->pop(t);
+        if (!_top.compare_exchange_strong(t, t + 1, std::memory_order_seq_cst, std::memory_order_relaxed)) {
+            //return nullptr;
+            return empty_value();
+        }
     }
-  }
 
-  return item;
+    return item;
 }
 
 
 // Function: capacity
-template <typename T>
+template<typename T>
 size_t UnboundedWSQ<T>::capacity() const noexcept {
-  return _array.load(std::memory_order_relaxed)->capacity();
+    return _array.load(std::memory_order_relaxed)->capacity();
 }
 
-template <typename T>
-typename UnboundedWSQ<T>::Array*
-UnboundedWSQ<T>::_resize_array(Array* a, int64_t b, int64_t t) {
-  Array* tmp = a->resize(b, t);
-  _garbage.push_back(a);
-  // Note: the original paper using relaxed causes t-san to complain
-  _array.store(tmp, std::memory_order_release);
-  return tmp;
+template<typename T>
+typename UnboundedWSQ<T>::Array* UnboundedWSQ<T>::_resize_array(Array* a, int64_t b, int64_t t) {
+    Array* tmp = a->resize(b, t);
+    _garbage.push_back(a);
+    // Note: the original paper using relaxed causes t-san to complain
+    _array.store(tmp, std::memory_order_release);
+    return tmp;
 }
 
-template <typename T>
-typename UnboundedWSQ<T>::Array*
-UnboundedWSQ<T>::_resize_array(Array* a, int64_t b, int64_t t, size_t N) {
-  Array* tmp = a->resize(b, t, N);
-  _garbage.push_back(a);
-  // Note: the original paper using relaxed causes t-san to complain
-  _array.store(tmp, std::memory_order_release);
-  return tmp;
+template<typename T>
+typename UnboundedWSQ<T>::Array* UnboundedWSQ<T>::_resize_array(Array* a, int64_t b, int64_t t, size_t N) {
+    Array* tmp = a->resize(b, t, N);
+    _garbage.push_back(a);
+    // Note: the original paper using relaxed causes t-san to complain
+    _array.store(tmp, std::memory_order_release);
+    return tmp;
 }
 
 // ----------------------------------------------------------------------------
@@ -555,21 +540,21 @@ The queue has a fixed capacity determined at construction time and
 does not grow dynamically. When the queue is full, push operations
 may fail or require external handling.
 */
-template <typename T, size_t LogSize = TF_DEFAULT_BOUNDED_TASK_QUEUE_LOG_SIZE>
-class BoundedWSQ {
-  
-  constexpr static size_t BufferSize = size_t{1} << LogSize;
-  constexpr static size_t BufferMask = (BufferSize - 1);
+template<typename T, size_t LogSize = TF_DEFAULT_BOUNDED_TASK_QUEUE_LOG_SIZE>
+class BoundedWSQ
+{
+    constexpr static size_t BufferSize = size_t{1} << LogSize;
+    constexpr static size_t BufferMask = (BufferSize - 1);
 
-  static_assert((BufferSize >= 2) && ((BufferSize & (BufferSize - 1)) == 0));
+    static_assert((BufferSize >= 2) && ((BufferSize & (BufferSize - 1)) == 0));
 
-  alignas(TF_CACHELINE_SIZE) std::atomic<int64_t> _top {0};
-  alignas(TF_CACHELINE_SIZE) std::atomic<int64_t> _bottom {0};
-  alignas(TF_CACHELINE_SIZE) std::atomic<T> _buffer[BufferSize];
+    alignas(TF_CACHELINE_SIZE) std::atomic<int64_t> _top{0};
+    alignas(TF_CACHELINE_SIZE) std::atomic<int64_t> _bottom{0};
+    alignas(TF_CACHELINE_SIZE) std::atomic<T> _buffer[BufferSize];
 
-  public:
-  
-  /**
+    public:
+
+    /**
   @brief the return type of queue operations
   
   `value_type` represents the type returned by `pop` and `steal` operations.
@@ -585,9 +570,9 @@ class BoundedWSQ {
   This design avoids the overhead of `std::optional` for pointer types
   while providing a uniform empty-result semantics.
   */
-  using value_type = std::conditional_t<std::is_pointer_v<T>, T, std::optional<T>>;
-    
-  /**
+    using value_type = std::conditional_t<std::is_pointer_v<T>, T, std::optional<T>>;
+
+    /**
   @brief constructs the queue with a given capacity
   
   @code{.cpp}
@@ -595,14 +580,14 @@ class BoundedWSQ {
   static_assert(wsq.capacity() == 1024);
   @endcode
   */
-  BoundedWSQ() = default;
+    BoundedWSQ() = default;
 
-  /**
+    /**
   @brief destructs the queue
   */
-  ~BoundedWSQ() = default;
-  
-  /**
+    ~BoundedWSQ() = default;
+
+    /**
   @brief queries if the queue is empty at the time of this call
   
   @code{.cpp}
@@ -612,9 +597,9 @@ class BoundedWSQ {
   assert(wsq.empty() == false);
   @endcode
   */
-  bool empty() const noexcept;
-  
-  /**
+    bool empty() const noexcept;
+
+    /**
   @brief queries the number of items at the time of this call
   
   @code{.cpp}
@@ -624,9 +609,9 @@ class BoundedWSQ {
   assert(wsq.size() == 1);
   @endcode
   */
-  size_t size() const noexcept;
+    size_t size() const noexcept;
 
-  /**
+    /**
   @brief queries the capacity of the queue
   
   The capacity of a bounded work-stealing queue is decided at compile time.
@@ -636,9 +621,9 @@ class BoundedWSQ {
   static_assert(wsq.capacity() == 1024);
   @endcode
   */
-  constexpr size_t capacity() const;
-  
-  /**
+    constexpr size_t capacity() const;
+
+    /**
   @brief tries to insert an item to the queue
 
   @tparam O data type 
@@ -660,10 +645,10 @@ class BoundedWSQ {
 
   Only the owner thread can insert an item to the queue. 
   */
-  template <typename O>
-  bool try_push(O&& item);
-  
-  /**
+    template<typename O>
+    bool try_push(O&& item);
+
+    /**
   @brief tries to insert a batch of items into the queue
 
   @tparam I input iterator type
@@ -689,10 +674,10 @@ class BoundedWSQ {
 
   Only the owner thread can insert items into the queue.
   */
-  template <typename I>
-  size_t try_bulk_push(I& first, size_t N);
-  
-  /**
+    template<typename I>
+    size_t try_bulk_push(I& first, size_t N);
+
+    /**
   @brief pops out an item from the queue
 
   The method pops an item out of the queue based on a last-in-first-out (LIFO) order.
@@ -711,9 +696,9 @@ class BoundedWSQ {
 
   Only the owner thread can pop out an item from the queue. 
   */
-  value_type pop();
-  
-  /**
+    value_type pop();
+
+    /**
   @brief steals an item from the queue
 
   Any threads can try to steal an item from the queue.
@@ -733,10 +718,10 @@ class BoundedWSQ {
   
   Multiple threads can simultaneously steal items from the queue.
   */
-  value_type steal();
+    value_type steal();
 
 
-  /**
+    /**
   @brief returns the empty sentinel value for the queue element type
 
   This function provides a type-appropriate empty value used to indicate
@@ -748,137 +733,130 @@ class BoundedWSQ {
 
   @return an empty `value_type` representing the absence of an element.
   */
-  static constexpr auto empty_value()     { return wsq_empty_value<T>();     }
+    static constexpr auto empty_value() {
+        return wsq_empty_value<T>();
+    }
 };
 
 // Function: empty
-template <typename T, size_t LogSize>
+template<typename T, size_t LogSize>
 bool BoundedWSQ<T, LogSize>::empty() const noexcept {
-  int64_t t = _top.load(std::memory_order_relaxed);
-  int64_t b = _bottom.load(std::memory_order_relaxed);
-  return b <= t;
+    int64_t t = _top.load(std::memory_order_relaxed);
+    int64_t b = _bottom.load(std::memory_order_relaxed);
+    return b <= t;
 }
 
 // Function: size
-template <typename T, size_t LogSize>
+template<typename T, size_t LogSize>
 size_t BoundedWSQ<T, LogSize>::size() const noexcept {
-  int64_t t = _top.load(std::memory_order_relaxed);
-  int64_t b = _bottom.load(std::memory_order_relaxed);
-  return static_cast<size_t>(b >= t ? b - t : 0);
+    int64_t t = _top.load(std::memory_order_relaxed);
+    int64_t b = _bottom.load(std::memory_order_relaxed);
+    return static_cast<size_t>(b >= t ? b - t : 0);
 }
 
 // Function: try_push
-template <typename T, size_t LogSize>
-template <typename O>
+template<typename T, size_t LogSize>
+template<typename O>
 bool BoundedWSQ<T, LogSize>::try_push(O&& o) {
+    int64_t b = _bottom.load(std::memory_order_relaxed);
+    int64_t t = _top.load(std::memory_order_acquire);
 
-  int64_t b = _bottom.load(std::memory_order_relaxed);
-  int64_t t = _top.load(std::memory_order_acquire);
+    // queue is full with one additional item (b-t+1)
+    if (static_cast<size_t>(b - t + 1) > BufferSize) [[unlikely]] {
+        return false;
+    }
 
-  // queue is full with one additional item (b-t+1)
-  if(static_cast<size_t>(b - t + 1) > BufferSize) [[unlikely]] {
-    return false;
-  }
-  
-  _buffer[b & BufferMask].store(std::forward<O>(o), std::memory_order_relaxed);
+    _buffer[b & BufferMask].store(std::forward<O>(o), std::memory_order_relaxed);
 
-  std::atomic_thread_fence(std::memory_order_release);
-  
-  // original paper uses relaxed here but tsa complains
-  _bottom.store(b + 1, std::memory_order_release);
+    std::atomic_thread_fence(std::memory_order_release);
 
-  return true;
+    // original paper uses relaxed here but tsa complains
+    _bottom.store(b + 1, std::memory_order_release);
+
+    return true;
 }
 
 // Function: try_bulk_push
-template <typename T, size_t LogSize>
-template <typename I>
+template<typename T, size_t LogSize>
+template<typename I>
 size_t BoundedWSQ<T, LogSize>::try_bulk_push(I& first, size_t N) {
+    if (N == 0)
+        return 0;
 
-  if(N == 0) return 0;
+    int64_t b = _bottom.load(std::memory_order_relaxed);
+    int64_t t = _top.load(std::memory_order_acquire);
 
-  int64_t b = _bottom.load(std::memory_order_relaxed);
-  int64_t t = _top.load(std::memory_order_acquire);
+    size_t r = BufferSize - (b - t);  // remaining capacity
+    size_t n = std::min(N, r);        // number of pushable elements
 
-  size_t r = BufferSize - (b - t);  // remaining capacity
-  size_t n = std::min(N, r);        // number of pushable elements
-
-  if(n > 0) {
-    // push n elements into the queue
-    for(size_t i=0; i<n; ++i) {
-      _buffer[b++ & BufferMask].store(*first++, std::memory_order_relaxed);
+    if (n > 0) {
+        // push n elements into the queue
+        for (size_t i = 0; i < n; ++i) {
+            _buffer[b++ & BufferMask].store(*first++, std::memory_order_relaxed);
+        }
+        std::atomic_thread_fence(std::memory_order_release);
+        // original paper uses relaxed here but tsa complains
+        _bottom.store(b, std::memory_order_release);
     }
-    std::atomic_thread_fence(std::memory_order_release);
-    // original paper uses relaxed here but tsa complains
-    _bottom.store(b, std::memory_order_release);
-  }
-  
-  return n;
+
+    return n;
 }
 
 // Function: pop
-template <typename T, size_t LogSize>
-typename BoundedWSQ<T, LogSize>::value_type 
-BoundedWSQ<T, LogSize>::pop() {
+template<typename T, size_t LogSize>
+typename BoundedWSQ<T, LogSize>::value_type BoundedWSQ<T, LogSize>::pop() {
+    int64_t b = _bottom.load(std::memory_order_relaxed) - 1;
+    _bottom.store(b, std::memory_order_relaxed);
+    std::atomic_thread_fence(std::memory_order_seq_cst);
+    int64_t t = _top.load(std::memory_order_relaxed);
 
-  int64_t b = _bottom.load(std::memory_order_relaxed) - 1;
-  _bottom.store(b, std::memory_order_relaxed);
-  std::atomic_thread_fence(std::memory_order_seq_cst);
-  int64_t t = _top.load(std::memory_order_relaxed);
+    //T item {nullptr};
+    auto item = empty_value();
 
-  //T item {nullptr};
-  auto item = empty_value();
-
-  if(t <= b) {
-    item = _buffer[b & BufferMask].load(std::memory_order_relaxed);
-    if(t == b) {
-      // the last item just got stolen
-      if(!_top.compare_exchange_strong(t, t+1, 
-                                       std::memory_order_seq_cst, 
-                                       std::memory_order_relaxed)) {
-        //item = nullptr;
-        item = empty_value();
-      }
-      _bottom.store(b + 1, std::memory_order_relaxed);
+    if (t <= b) {
+        item = _buffer[b & BufferMask].load(std::memory_order_relaxed);
+        if (t == b) {
+            // the last item just got stolen
+            if (!_top.compare_exchange_strong(t, t + 1, std::memory_order_seq_cst, std::memory_order_relaxed)) {
+                //item = nullptr;
+                item = empty_value();
+            }
+            _bottom.store(b + 1, std::memory_order_relaxed);
+        }
+    } else {
+        _bottom.store(b + 1, std::memory_order_relaxed);
     }
-  }
-  else {
-    _bottom.store(b + 1, std::memory_order_relaxed);
-  }
 
-  return item;
+    return item;
 }
 
 // Function: steal
-template <typename T, size_t LogSize>
-typename BoundedWSQ<T, LogSize>::value_type 
-BoundedWSQ<T, LogSize>::steal() {
-  int64_t t = _top.load(std::memory_order_acquire);
-  std::atomic_thread_fence(std::memory_order_seq_cst);
-  int64_t b = _bottom.load(std::memory_order_acquire);
-  
-  //T item{nullptr};
-  auto item = empty_value();
+template<typename T, size_t LogSize>
+typename BoundedWSQ<T, LogSize>::value_type BoundedWSQ<T, LogSize>::steal() {
+    int64_t t = _top.load(std::memory_order_acquire);
+    std::atomic_thread_fence(std::memory_order_seq_cst);
+    int64_t b = _bottom.load(std::memory_order_acquire);
 
-  if(t < b) {
-    item = _buffer[t & BufferMask].load(std::memory_order_relaxed);
-    if(!_top.compare_exchange_strong(t, t+1,
-                                     std::memory_order_seq_cst,
-                                     std::memory_order_relaxed)) {
-      //return nullptr;
-      return empty_value();
+    //T item{nullptr};
+    auto item = empty_value();
+
+    if (t < b) {
+        item = _buffer[t & BufferMask].load(std::memory_order_relaxed);
+        if (!_top.compare_exchange_strong(t, t + 1, std::memory_order_seq_cst, std::memory_order_relaxed)) {
+            //return nullptr;
+            return empty_value();
+        }
     }
-  }
 
-  return item;
+    return item;
 }
 
 
 // Function: capacity
-template <typename T, size_t LogSize>
+template<typename T, size_t LogSize>
 constexpr size_t BoundedWSQ<T, LogSize>::capacity() const {
-  return BufferSize;
+    return BufferSize;
 }
 
 
-}  // end of namespace tf -----------------------------------------------------
+}  // namespace tf

@@ -1,9 +1,8 @@
 #pragma once
 
-#include <mutex>
-
-#include "declarations.hpp"
 #include "../utility/small_vector.hpp"
+#include "declarations.hpp"
+#include <mutex>
 
 /**
 @file semaphore.hpp
@@ -65,22 +64,22 @@ semaphore after they are done.
 This arrangement limits the number of concurrently running tasks to only one.
 
 */
-class Semaphore {
+class Semaphore
+{
+    friend class Node;
+    friend class Executor;
 
-  friend class Node;
-  friend class Executor;
+    public:
 
-  public:
-
-  /**
+    /**
   @brief constructs a default semaphore
 
   A default semaphore has the value of zero. Users can call tf::Semaphore::reset
   to reassign a new value to the semaphore.
   */
-  Semaphore() = default;
+    Semaphore() = default;
 
-  /**
+    /**
   @brief constructs a semaphore with the given value (i.e., counter)
 
   A semaphore creates a constraint that limits the maximum concurrency,
@@ -90,99 +89,92 @@ class Semaphore {
   tf::Semaphore semaphore(4);  // concurrency constraint of 4 workers
   @endcode
   */
-  explicit Semaphore(size_t max_value);
+    explicit Semaphore(size_t max_value);
 
-  /**
+    /**
   @brief queries the current counter value
   */
-  size_t value() const;
+    size_t value() const;
 
-  /**
+    /**
   @brief queries the maximum allowable value of this semaphore
   */
-  size_t max_value() const;
+    size_t max_value() const;
 
-  /**
+    /**
   @brief resets the semaphores to a clean state
   */
-  void reset();
-  
-  /**
+    void reset();
+
+    /**
   @brief resets the semaphores to a clean state with the given new maximum value
   */
-  void reset(size_t new_max_value);
+    void reset(size_t new_max_value);
 
-  private:
+    private:
 
-  mutable std::mutex _mtx;
-  
-  size_t _max_value{0};
-  size_t _cur_value{0};
+    mutable std::mutex _mtx;
 
-  SmallVector<Node*> _waiters;
+    size_t _max_value{0};
+    size_t _cur_value{0};
 
-  bool _try_acquire_or_wait(Node*);
+    SmallVector<Node*> _waiters;
 
-  void _release(SmallVector<Node*>&);
+    bool _try_acquire_or_wait(Node*);
+
+    void _release(SmallVector<Node*>&);
 };
 
-inline Semaphore::Semaphore(size_t max_value) :
-  _max_value(max_value),
-  _cur_value(max_value) {
-}
+inline Semaphore::Semaphore(size_t max_value): _max_value(max_value), _cur_value(max_value) { }
 
 inline bool Semaphore::_try_acquire_or_wait(Node* me) {
-  std::lock_guard<std::mutex> lock(_mtx);
-  if(_cur_value > 0) {
-    --_cur_value;
-    return true;
-  }
-  else {
-    _waiters.push_back(me);
-    return false;
-  }
+    std::lock_guard<std::mutex> lock(_mtx);
+    if (_cur_value > 0) {
+        --_cur_value;
+        return true;
+    } else {
+        _waiters.push_back(me);
+        return false;
+    }
 }
 
 inline void Semaphore::_release(SmallVector<Node*>& dst) {
+    std::lock_guard<std::mutex> lock(_mtx);
 
-  std::lock_guard<std::mutex> lock(_mtx);
+    if (_cur_value >= _max_value) {
+        TF_THROW("can't release the semaphore more than its maximum value: ", _max_value);
+    }
 
-  if(_cur_value >= _max_value) {
-    TF_THROW("can't release the semaphore more than its maximum value: ", _max_value);
-  }
+    ++_cur_value;
 
-  ++_cur_value;
-  
-  if(dst.empty()) {
-    dst.swap(_waiters);
-  }
-  else {
-    dst.reserve(dst.size() + _waiters.size());
-    dst.insert(dst.end(), _waiters.begin(), _waiters.end());
-    _waiters.clear();
-  }
+    if (dst.empty()) {
+        dst.swap(_waiters);
+    } else {
+        dst.reserve(dst.size() + _waiters.size());
+        dst.insert(dst.end(), _waiters.begin(), _waiters.end());
+        _waiters.clear();
+    }
 }
 
 inline size_t Semaphore::max_value() const {
-  return _max_value; 
+    return _max_value;
 }
 
 inline size_t Semaphore::value() const {
-  std::lock_guard<std::mutex> lock(_mtx);
-  return _cur_value;
+    std::lock_guard<std::mutex> lock(_mtx);
+    return _cur_value;
 }
 
 inline void Semaphore::reset() {
-  std::lock_guard<std::mutex> lock(_mtx);
-  _cur_value = _max_value;
-  _waiters.clear();
+    std::lock_guard<std::mutex> lock(_mtx);
+    _cur_value = _max_value;
+    _waiters.clear();
 }
 
 inline void Semaphore::reset(size_t new_max_value) {
-  std::lock_guard<std::mutex> lock(_mtx);
-  _cur_value = (_max_value = new_max_value);
-  _waiters.clear();
+    std::lock_guard<std::mutex> lock(_mtx);
+    _cur_value = (_max_value = new_max_value);
+    _waiters.clear();
 }
 
-}  // end of namespace tf. ---------------------------------------------------
-
+}  // namespace tf

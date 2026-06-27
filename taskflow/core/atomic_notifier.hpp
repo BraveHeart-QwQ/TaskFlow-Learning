@@ -1,10 +1,10 @@
 #pragma once
 
+#include "../utility/os.hpp"
+#include <assert.h>
 #include <atomic>
 #include <thread>
 #include <vector>
-#include <assert.h>
-#include "../utility/os.hpp"
 
 namespace tf {
 
@@ -66,111 +66,112 @@ at least one side will observe the other's update—either:
 This protocol prevents the deadlock case where both threads miss each other’s updates.
 */
 
-class AtomicNotifier {
+class AtomicNotifier
+{
+    friend class Executor;
 
-  friend class Executor;
+    public:
 
-  public:
-  
-  struct Waiter {
-    alignas (2*TF_CACHELINE_SIZE) uint32_t epoch;
-  };
+    struct Waiter
+    {
+        alignas(2 * TF_CACHELINE_SIZE) uint32_t epoch;
+    };
 
-  AtomicNotifier(size_t N) noexcept : _state(0), _waiters(N) {}
-  ~AtomicNotifier() { assert((_state.load() & WAITER_MASK) == 0); } 
+    AtomicNotifier(size_t N) noexcept: _state(0), _waiters(N) { }
+    ~AtomicNotifier() {
+        assert((_state.load() & WAITER_MASK) == 0);
+    }
 
-  void notify_one() noexcept;
-  void notify_all() noexcept;
-  void notify_n(size_t) noexcept;
-  void prepare_wait(size_t) noexcept;
-  void cancel_wait(size_t) noexcept;
-  void commit_wait(size_t) noexcept;
+    void notify_one() noexcept;
+    void notify_all() noexcept;
+    void notify_n(size_t) noexcept;
+    void prepare_wait(size_t) noexcept;
+    void cancel_wait(size_t) noexcept;
+    void commit_wait(size_t) noexcept;
 
-  size_t size() const noexcept;
-  size_t num_waiters() const noexcept;
+    size_t size() const noexcept;
+    size_t num_waiters() const noexcept;
 
- private:
+    private:
 
-  AtomicNotifier(const AtomicNotifier&) = delete;
-  AtomicNotifier(AtomicNotifier&&) = delete;
-  AtomicNotifier& operator=(const AtomicNotifier&) = delete;
-  AtomicNotifier& operator=(AtomicNotifier&&) = delete;
+    AtomicNotifier(const AtomicNotifier&)            = delete;
+    AtomicNotifier(AtomicNotifier&&)                 = delete;
+    AtomicNotifier& operator=(const AtomicNotifier&) = delete;
+    AtomicNotifier& operator=(AtomicNotifier&&)      = delete;
 
-  // This requires 64-bit
-  static_assert(sizeof(int) == 4, "bad platform");
-  static_assert(sizeof(uint32_t) == 4, "bad platform");
-  static_assert(sizeof(uint64_t) == 8, "bad platform");
-  static_assert(sizeof(std::atomic<uint64_t>) == 8, "bad platform");
+    // This requires 64-bit
+    static_assert(sizeof(int) == 4, "bad platform");
+    static_assert(sizeof(uint32_t) == 4, "bad platform");
+    static_assert(sizeof(uint64_t) == 8, "bad platform");
+    static_assert(sizeof(std::atomic<uint64_t>) == 8, "bad platform");
 
-  // _state stores the epoch in the most significant 32 bits and the
-  // waiter count in the least significant 32 bits.
-  std::atomic<uint64_t> _state;
-  std::vector<Waiter> _waiters;
+    // _state stores the epoch in the most significant 32 bits and the
+    // waiter count in the least significant 32 bits.
+    std::atomic<uint64_t> _state;
+    std::vector<Waiter>   _waiters;
 
-  static constexpr uint64_t WAITER_INC  {1};
-  static constexpr uint64_t EPOCH_SHIFT {32};
-  static constexpr uint64_t EPOCH_INC   {uint64_t(1) << EPOCH_SHIFT};
-  static constexpr uint64_t WAITER_MASK {EPOCH_INC - 1};
+    static constexpr uint64_t WAITER_INC{1};
+    static constexpr uint64_t EPOCH_SHIFT{32};
+    static constexpr uint64_t EPOCH_INC{uint64_t(1) << EPOCH_SHIFT};
+    static constexpr uint64_t WAITER_MASK{EPOCH_INC - 1};
 };
 
 inline size_t AtomicNotifier::size() const noexcept {
-  return _waiters.size();
+    return _waiters.size();
 }
 
 inline size_t AtomicNotifier::num_waiters() const noexcept {
-  return _state.load(std::memory_order_relaxed) & WAITER_MASK;
+    return _state.load(std::memory_order_relaxed) & WAITER_MASK;
 }
 
 inline void AtomicNotifier::notify_one() noexcept {
-  std::atomic_thread_fence(std::memory_order_seq_cst);
-  for(uint64_t state = _state.load(std::memory_order_relaxed); state & WAITER_MASK;) {
-    if(_state.compare_exchange_weak(state, state + EPOCH_INC, std::memory_order_relaxed)) {
-      _state.notify_one(); 
-      break;
+    std::atomic_thread_fence(std::memory_order_seq_cst);
+    for (uint64_t state = _state.load(std::memory_order_relaxed); state & WAITER_MASK;) {
+        if (_state.compare_exchange_weak(state, state + EPOCH_INC, std::memory_order_relaxed)) {
+            _state.notify_one();
+            break;
+        }
     }
-  }
 }
 
 inline void AtomicNotifier::notify_all() noexcept {
-  std::atomic_thread_fence(std::memory_order_seq_cst);
-  for(uint64_t state = _state.load(std::memory_order_relaxed); state & WAITER_MASK;) {
-    if(_state.compare_exchange_weak(state, state + EPOCH_INC, std::memory_order_relaxed)) {
-      _state.notify_all(); 
-      break;
+    std::atomic_thread_fence(std::memory_order_seq_cst);
+    for (uint64_t state = _state.load(std::memory_order_relaxed); state & WAITER_MASK;) {
+        if (_state.compare_exchange_weak(state, state + EPOCH_INC, std::memory_order_relaxed)) {
+            _state.notify_all();
+            break;
+        }
     }
-  }
 }
-  
+
 inline void AtomicNotifier::notify_n(size_t n) noexcept {
-  if(n >= _waiters.size()) {
-    notify_all();
-  }
-  else {
-    for(size_t k=0; k<n; ++k) {
-      notify_one();
+    if (n >= _waiters.size()) {
+        notify_all();
+    } else {
+        for (size_t k = 0; k < n; ++k) {
+            notify_one();
+        }
     }
-  }
 }
 
 inline void AtomicNotifier::prepare_wait(size_t w) noexcept {
-  auto prev = _state.fetch_add(WAITER_INC, std::memory_order_relaxed);
-  _waiters[w].epoch = (prev >> EPOCH_SHIFT);
-  std::atomic_thread_fence(std::memory_order_seq_cst);
+    auto prev         = _state.fetch_add(WAITER_INC, std::memory_order_relaxed);
+    _waiters[w].epoch = (prev >> EPOCH_SHIFT);
+    std::atomic_thread_fence(std::memory_order_seq_cst);
 }
 
 inline void AtomicNotifier::cancel_wait(size_t) noexcept {
-  _state.fetch_sub(WAITER_INC, std::memory_order_relaxed);
+    _state.fetch_sub(WAITER_INC, std::memory_order_relaxed);
 }
 
 inline void AtomicNotifier::commit_wait(size_t w) noexcept {
-  uint64_t prev = _state.load(std::memory_order_relaxed);
-  while((prev >> EPOCH_SHIFT) == _waiters[w].epoch) {
-    _state.wait(prev, std::memory_order_relaxed); 
-    prev = _state.load(std::memory_order_relaxed);
-  }
-  _state.fetch_sub(WAITER_INC, std::memory_order_relaxed);
+    uint64_t prev = _state.load(std::memory_order_relaxed);
+    while ((prev >> EPOCH_SHIFT) == _waiters[w].epoch) {
+        _state.wait(prev, std::memory_order_relaxed);
+        prev = _state.load(std::memory_order_relaxed);
+    }
+    _state.fetch_sub(WAITER_INC, std::memory_order_relaxed);
 }
 
 
-} // namespace taskflow -------------------------------------------------------
-
+}  // namespace tf

@@ -7,12 +7,13 @@ namespace tf {
 /**
 @private
 */
-class Algorithm {
+class Algorithm
+{
 
-  public:
+    public:
 
-  template <GraphLike T>
-  static auto make_module_task(T&);
+    template<GraphLike T>
+    static auto make_module_task(T&);
 };
 
-}  // end of namespace tf -----------------------------------------------------
+}  // namespace tf

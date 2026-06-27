@@ -25,19 +25,20 @@ tf::next_pow2(uint64_t{17});  // returns 32
 tf::next_pow2(uint64_t{32});  // returns 32
 @endcode
 */
-template <typename T>
+template<typename T>
 requires (std::is_unsigned_v<std::decay_t<T>> && sizeof(T) == 8)
 constexpr T next_pow2(T x) {
-  if(x == 0) return 1;
-  x--;
-  x |= x >> 1;
-  x |= x >> 2;
-  x |= x >> 4;
-  x |= x >> 8;
-  x |= x >> 16;
-  x |= x >> 32;
-  x++;
-  return x;
+    if (x == 0)
+        return 1;
+    x--;
+    x |= x >> 1;
+    x |= x >> 2;
+    x |= x >> 4;
+    x |= x >> 8;
+    x |= x >> 16;
+    x |= x >> 32;
+    x++;
+    return x;
 }
 
 /**
@@ -56,18 +57,19 @@ tf::next_pow2(uint32_t{17});  // returns 32
 tf::next_pow2(uint32_t{32});  // returns 32
 @endcode
 */
-template <typename T>
+template<typename T>
 requires (std::is_unsigned_v<std::decay_t<T>> && sizeof(T) == 4)
 constexpr T next_pow2(T y) {
-  if(y == 0) return 1;
-  y--;
-  y |= y >> 1;
-  y |= y >> 2;
-  y |= y >> 4;
-  y |= y >> 8;
-  y |= y >> 16;
-  y++;
-  return y;
+    if (y == 0)
+        return 1;
+    y--;
+    y |= y >> 1;
+    y |= y >> 2;
+    y |= y >> 4;
+    y |= y >> 8;
+    y |= y >> 16;
+    y++;
+    return y;
 }
 
 /**
@@ -88,9 +90,9 @@ tf::is_pow2(10);  // false
 
 @note This function is constexpr and can be evaluated at compile time.
 */
-template <std::integral T>
+template<std::integral T>
 constexpr bool is_pow2(const T& x) {
-  return x && (!(x&(x-1)));
+    return x && (!(x & (x - 1)));
 }
 
 /**
@@ -108,14 +110,14 @@ tf::static_floor_log2<16>();  // returns 4
 tf::static_floor_log2<17>();  // returns 4
 @endcode
 */
-template <size_t N>
+template<size_t N>
 constexpr size_t static_floor_log2() {
-  return (N < 2) ? 0 : 1 + static_floor_log2<N / 2>();
-  //auto log = 0;
-  //while (N >>= 1) {
-  //  ++log;
-  //}
-  //return log;
+    return (N < 2) ? 0 : 1 + static_floor_log2<N / 2>();
+    //auto log = 0;
+    //while (N >>= 1) {
+    //  ++log;
+    //}
+    //return log;
 }
 
 
@@ -139,10 +141,9 @@ auto it = tf::median_of_three(v.begin(), v.begin()+1, v.begin()+2, std::less<int
 // *it == 3
 @endcode
 */
-template <typename RandItr, typename C>
+template<typename RandItr, typename C>
 RandItr median_of_three(RandItr l, RandItr m, RandItr r, C cmp) {
-  return cmp(*l, *m) ? (cmp(*m, *r) ? m : (cmp(*l, *r) ? r : l ))
-                     : (cmp(*r, *m) ? m : (cmp(*r, *l) ? r : l ));
+    return cmp(*l, *m) ? (cmp(*m, *r) ? m : (cmp(*l, *r) ? r : l)) : (cmp(*r, *m) ? m : (cmp(*r, *l) ? r : l));
 }
 
 /**
@@ -167,16 +168,15 @@ auto it = tf::pseudo_median_of_nine(v.begin(), v.end(), std::less<int>{});
 @note The pseudo median is an approximation of the true median and may not
       be the exact middle value of the range.
 */
-template <typename RandItr, typename C>
+template<typename RandItr, typename C>
 RandItr pseudo_median_of_nine(RandItr beg, RandItr end, C cmp) {
-  size_t N = std::distance(beg, end);
-  size_t offset = N >> 3;
-  return median_of_three(
-    median_of_three(beg, beg+offset, beg+(offset*2), cmp),
-    median_of_three(beg+(offset*3), beg+(offset*4), beg+(offset*5), cmp),
-    median_of_three(beg+(offset*6), beg+(offset*7), end-1, cmp),
-    cmp
-  );
+    size_t N      = std::distance(beg, end);
+    size_t offset = N >> 3;
+    return median_of_three(
+        median_of_three(beg, beg + offset, beg + (offset * 2), cmp),
+        median_of_three(beg + (offset * 3), beg + (offset * 4), beg + (offset * 5), cmp),
+        median_of_three(beg + (offset * 6), beg + (offset * 7), end - 1, cmp), cmp
+    );
 }
 
 /**
@@ -199,7 +199,8 @@ tf::sort2(v.begin(), v.begin()+1, std::less<int>{});
 */
 template<typename Iter, typename Compare>
 void sort2(Iter a, Iter b, Compare comp) {
-  if (comp(*b, *a)) std::iter_swap(a, b);
+    if (comp(*b, *a))
+        std::iter_swap(a, b);
 }
 
 /**
@@ -224,9 +225,9 @@ tf::sort3(v.begin(), v.begin()+1, v.begin()+2, std::less<int>{});
 */
 template<typename Iter, typename Compare>
 void sort3(Iter a, Iter b, Iter c, Compare comp) {
-  sort2(a, b, comp);
-  sort2(b, c, comp);
-  sort2(a, b, comp);
+    sort2(a, b, comp);
+    sort2(b, c, comp);
+    sort2(a, b, comp);
 }
 
 /**
@@ -248,10 +249,10 @@ size_t id2 = tf::unique_id<size_t>();
 @note The uniqueness of the ID is guaranteed only within the program's lifetime.
 @note The function does not throw exceptions.
 */
-template <std::integral T>
+template<std::integral T>
 T unique_id() {
-  static std::atomic<T> counter{0};
-  return counter.fetch_add(1, std::memory_order_relaxed);
+    static std::atomic<T> counter{0};
+    return counter.fetch_add(1, std::memory_order_relaxed);
 }
 
 /**
@@ -274,13 +275,10 @@ tf::atomic_max(v, 10);
 @note If multiple threads call this function concurrently, the value of `v`
       will be the maximum value seen across all threads.
 */
-template <typename T>
+template<typename T>
 inline void atomic_max(std::atomic<T>& v, const T& max_v) noexcept {
-  T prev = v.load(std::memory_order_relaxed);
-  while(prev < max_v &&
-        !v.compare_exchange_weak(prev, max_v, std::memory_order_relaxed,
-                                              std::memory_order_relaxed)) {
-  }
+    T prev = v.load(std::memory_order_relaxed);
+    while (prev < max_v && !v.compare_exchange_weak(prev, max_v, std::memory_order_relaxed, std::memory_order_relaxed)) { }
 }
 
 /**
@@ -303,13 +301,10 @@ tf::atomic_min(v, 2);
 @note If multiple threads call this function concurrently, the value of `v`
       will be the minimum value seen across all threads.
 */
-template <typename T>
+template<typename T>
 inline void atomic_min(std::atomic<T>& v, const T& min_v) noexcept {
-  T prev = v.load(std::memory_order_relaxed);
-  while(prev > min_v &&
-        !v.compare_exchange_weak(prev, min_v, std::memory_order_relaxed,
-                                              std::memory_order_relaxed)) {
-  }
+    T prev = v.load(std::memory_order_relaxed);
+    while (prev > min_v && !v.compare_exchange_weak(prev, min_v, std::memory_order_relaxed, std::memory_order_relaxed)) { }
 }
 
 /**
@@ -327,9 +322,9 @@ auto s = tf::seed<size_t>();
 tf::Xorshift<uint64_t> rng(s);
 @endcode
 */
-template <typename T>
+template<typename T>
 inline T seed() noexcept {
-  return std::chrono::system_clock::now().time_since_epoch().count();
+    return std::chrono::system_clock::now().time_since_epoch().count();
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -350,15 +345,15 @@ tf::coprime(10);  // returns 9
 @endcode
 */
 constexpr size_t coprime(size_t N) {
-  if(N < 3) {
-    return 1;
-  }
-  for (size_t x = N; --x > 0;) {
-    if (std::gcd(x, N) == 1) {
-      return x;
+    if (N < 3) {
+        return 1;
     }
-  }
-  return 1;
+    for (size_t x = N; --x > 0;) {
+        if (std::gcd(x, N) == 1) {
+            return x;
+        }
+    }
+    return 1;
 }
 
 /**
@@ -375,14 +370,14 @@ constexpr auto lut = tf::make_coprime_lut<8>();
 // lut[5] holds a coprime of 5
 @endcode
 */
-template <size_t N>
+template<size_t N>
 constexpr std::array<size_t, N> make_coprime_lut() {
-  static_assert(N>0, "N must be greater than 0");
-  std::array<size_t, N> coprimes{};
-  for (size_t n = 0; n < N; ++n) {
-    coprimes[n] = coprime(n);
-  }
-  return coprimes;
+    static_assert(N > 0, "N must be greater than 0");
+    std::array<size_t, N> coprimes{};
+    for (size_t n = 0; n < N; ++n) {
+        coprimes[n] = coprime(n);
+    }
+    return coprimes;
 }
 
 //template <typename T>
@@ -408,13 +403,14 @@ footprint (one machine word). All operations are integer-only.
 The internal state must be seeded with a non-zero value.
 This class is not thread-safe. Each thread should maintain its own instance.
 */
-template <typename T>
-class Xorshift {
-  static_assert(std::is_unsigned<T>::value, "Xorshift requires an unsigned integral type.");
+template<typename T>
+class Xorshift
+{
+    static_assert(std::is_unsigned<T>::value, "Xorshift requires an unsigned integral type.");
 
-  public:
+    public:
 
-  /**
+    /**
   @brief constructs an uninitialized xor-shift generator
 
   The internal state is not initialized. The user must call `seed()`
@@ -425,9 +421,9 @@ class Xorshift {
   rng.seed(12345);
   @endcode
   */
-  Xorshift() = default;
+    Xorshift() = default;
 
-  /**
+    /**
   @brief constructs a xor-shift generator with the given seed
 
   @param value the new seed value to use
@@ -439,9 +435,9 @@ class Xorshift {
   auto r = rng();
   @endcode
   */
-  Xorshift(T value) : _state(value) {}
+    Xorshift(T value): _state(value) { }
 
-  /**
+    /**
   @brief seeds the generator with a new value
 
   @param value the new seed value
@@ -454,11 +450,11 @@ class Xorshift {
   rng.seed(12345);
   @endcode
   */
-  void seed(T value) {
-    _state = value;
-  }
+    void seed(T value) {
+        _state = value;
+    }
 
-  /**
+    /**
   @brief generates the next pseudo-random value
 
   @return a pseudo-random value of type `T`
@@ -477,29 +473,27 @@ class Xorshift {
   Calling this function before seeding the generator with a non-zero value
   results in undefined behavior.
   */
-  T operator()() {
-    if constexpr (sizeof(T) == 8) {
-      // Xorshift64 constants
-      _state ^= _state << 13;
-      _state ^= _state >> 7;
-      _state ^= _state << 17;
-      return _state * 0x2545F4914F6CDD1DULL;
+    T operator()() {
+        if constexpr (sizeof(T) == 8) {
+            // Xorshift64 constants
+            _state ^= _state << 13;
+            _state ^= _state >> 7;
+            _state ^= _state << 17;
+            return _state * 0x2545F4914F6CDD1DULL;
+        } else if constexpr (sizeof(T) == 4) {
+            // Xorshift32 constants
+            _state ^= _state << 13;
+            _state ^= _state >> 17;
+            _state ^= _state << 5;
+            return _state;
+        } else {
+            static_assert(sizeof(T) == 0, "Unsupported bit-width for Xorshift. Use uint32_t or uint64_t.");
+        }
     }
-    else if constexpr (sizeof(T) == 4) {
-      // Xorshift32 constants
-      _state ^= _state << 13;
-      _state ^= _state >> 17;
-      _state ^= _state << 5;
-      return _state;
-    }
-    else {
-      static_assert(sizeof(T) == 0, "Unsupported bit-width for Xorshift. Use uint32_t or uint64_t.");
-    }
-  }
 
-  private:
+    private:
 
-  T _state;  // must be initialized with non-zero
+    T _state;  // must be initialized with non-zero
 };
 
-}  // end of namespace tf -----------------------------------------------------
+}  // namespace tf

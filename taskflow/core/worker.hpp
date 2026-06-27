@@ -1,9 +1,9 @@
 #pragma once
 
-#include "declarations.hpp"
-#include "wsq.hpp"
-#include "nonblocking_notifier.hpp"
 #include "atomic_notifier.hpp"
+#include "declarations.hpp"
+#include "nonblocking_notifier.hpp"
+#include "wsq.hpp"
 
 /**
 @file worker.hpp
@@ -33,9 +33,9 @@ See also:
   + [GCC patch discussions on refactoring and fixing atomic notify/race issues](https://gcc.gnu.org/pipermail/gcc-patches/2025-May/685050.html)
 */
 #ifdef TF_ENABLE_ATOMIC_NOTIFIER
-  using DefaultNotifier = AtomicNotifier;
+using DefaultNotifier = AtomicNotifier;
 #else
-  using DefaultNotifier = NonblockingNotifier;
+using DefaultNotifier = NonblockingNotifier;
 #endif
 
 // ----------------------------------------------------------------------------
@@ -52,51 +52,59 @@ Users can access a worker object and alter its property
 (e.g., changing the thread affinity in a POSIX-like system)
 using tf::WorkerInterface.
 */
-class Worker {
+class Worker
+{
+    friend class Executor;
+    friend class Runtime;
+    friend class WorkerView;
 
-  friend class Executor;
-  friend class Runtime;
-  friend class WorkerView;
-  
-  using wsq_type = BoundedWSQ<Node*>;
+    using wsq_type = BoundedWSQ<Node*>;
 
-  public:
+    public:
 
-  /**
+    /**
   @brief queries the worker id associated with its parent executor
 
   A worker id is a unsigned integer in the range <tt>[0, N)</tt>,
   where @c N is the number of workers spawned at the construction
   time of the executor.
   */
-  inline size_t id() const { return _id; }
+    inline size_t id() const {
+        return _id;
+    }
 
-  /**
+    /**
   @brief queries the size of the queue (i.e., number of enqueued tasks to
          run) associated with the worker
   */
-  inline size_t queue_size() const { return _wsq.size(); }
-  
-  /**
+    inline size_t queue_size() const {
+        return _wsq.size();
+    }
+
+    /**
   @brief queries the current capacity of the queue
   */
-  inline size_t queue_capacity() const { return static_cast<size_t>(_wsq.capacity()); }
+    inline size_t queue_capacity() const {
+        return static_cast<size_t>(_wsq.capacity());
+    }
 
-  /**
+    /**
   @brief acquires the associated thread
   */
-  std::thread& thread() { return _thread; }
+    std::thread& thread() {
+        return _thread;
+    }
 
-  private:
-  
-  alignas(TF_CACHELINE_SIZE) std::atomic_flag _done = ATOMIC_FLAG_INIT; 
+    private:
 
-  size_t _id;
-  size_t _sticky_victim;
-  Xorshift<uint32_t> _rdgen; 
-  std::thread _thread;
-  wsq_type _wsq;
-  //std::vector<Node*> _pool;
+    alignas(TF_CACHELINE_SIZE) std::atomic_flag _done = ATOMIC_FLAG_INIT;
+
+    size_t             _id;
+    size_t             _sticky_victim;
+    Xorshift<uint32_t> _rdgen;
+    std::thread        _thread;
+    wsq_type           _wsq;
+    //std::vector<Node*> _pool;
 };
 
 // ----------------------------------------------------------------------------
@@ -113,58 +121,56 @@ A worker view provides users an immutable interface to observe
 when a worker runs a task, and the view object is only accessible
 from an observer derived from tf::ObserverInterface.
 */
-class WorkerView {
+class WorkerView
+{
+    friend class Executor;
 
-  friend class Executor;
+    public:
 
-  public:
-
-  /**
+    /**
   @brief queries the worker id associated with its parent executor
 
   A worker id is a unsigned integer in the range <tt>[0, N)</tt>,
   where @c N is the number of workers spawned at the construction
   time of the executor.
   */
-  size_t id() const;
+    size_t id() const;
 
-  /**
+    /**
   @brief queries the size of the queue (i.e., number of pending tasks to
          run) associated with the worker
   */
-  size_t queue_size() const;
+    size_t queue_size() const;
 
-  /**
+    /**
   @brief queries the current capacity of the queue
   */
-  size_t queue_capacity() const;
+    size_t queue_capacity() const;
 
-  private:
+    private:
 
-  WorkerView(const Worker&);
-  WorkerView(const WorkerView&) = default;
+    WorkerView(const Worker&);
+    WorkerView(const WorkerView&) = default;
 
-  const Worker& _worker;
-
+    const Worker& _worker;
 };
 
 // Constructor
-inline WorkerView::WorkerView(const Worker& w) : _worker{w} {
-}
+inline WorkerView::WorkerView(const Worker& w): _worker{w} { }
 
 // function: id
 inline size_t WorkerView::id() const {
-  return _worker._id;
+    return _worker._id;
 }
 
 // Function: queue_size
 inline size_t WorkerView::queue_size() const {
-  return _worker._wsq.size();
+    return _worker._wsq.size();
 }
 
 // Function: queue_capacity
 inline size_t WorkerView::queue_capacity() const {
-  return static_cast<size_t>(_worker._wsq.capacity());
+    return static_cast<size_t>(_worker._wsq.capacity());
 }
 
 // ----------------------------------------------------------------------------
@@ -272,24 +278,25 @@ tf::WorkerInterface::scheduler_prologue and tf::WorkerInterface::scheduler_epolo
 are invoked by each worker simultaneously.
 
 */
-class WorkerInterface {
+class WorkerInterface
+{
 
-  public:
-  
-  /**
+    public:
+
+    /**
   @brief default destructor
   */
-  virtual ~WorkerInterface() = default;
+    virtual ~WorkerInterface() = default;
 
-  /**
+    /**
   @brief method to call before a worker enters the scheduling loop
   @param worker a reference to the worker
 
   The method is called by the scheduler before entering the work-stealing loop.
   */
-  virtual void scheduler_prologue(Worker& worker) = 0;
+    virtual void scheduler_prologue(Worker& worker) = 0;
 
-  /**
+    /**
   @brief method to call after a worker leaves the scheduling loop
   @param worker a reference to the worker
   @param ptr an pointer to the exception thrown by the scheduling loop
@@ -298,8 +305,7 @@ class WorkerInterface {
   Any uncaught exception during the worker's execution will be propagated through
   the given exception pointer.
   */
-  virtual void scheduler_epilogue(Worker& worker, std::exception_ptr ptr) = 0;
-
+    virtual void scheduler_epilogue(Worker& worker, std::exception_ptr ptr) = 0;
 };
 
 /**
@@ -310,18 +316,11 @@ class WorkerInterface {
 
 @param args arguments to forward to the constructor of @c T
 */
-template <typename T, typename... ArgsT>
+template<typename T, typename... ArgsT>
 std::shared_ptr<T> make_worker_interface(ArgsT&&... args) {
-  static_assert(
-    std::is_base_of_v<WorkerInterface, T>,
-    "T must be derived from WorkerInterface"
-  );
-  return std::make_shared<T>(std::forward<ArgsT>(args)...);
+    static_assert(std::is_base_of_v<WorkerInterface, T>, "T must be derived from WorkerInterface");
+    return std::make_shared<T>(std::forward<ArgsT>(args)...);
 }
 
 
-                                                                                 
-                                                                                 
-}  // end of namespact tf ------------------------------------------------------  
-
-
+}  // namespace tf

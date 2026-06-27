@@ -58,37 +58,37 @@ Failing to do so results in undefined behavior.
 To understand how %Taskflow schedules a task group, please refer to @ref TaskGroup.
 
 */
-class TaskGroup {
+class TaskGroup
+{
+    friend class Executor;
 
-  friend class Executor;
-  
-  public:
-  
-  // ----------------------------------------------------------------------------------------------
-  // deleted members
-  // ----------------------------------------------------------------------------------------------
+    public:
 
-  /**
+    // ----------------------------------------------------------------------------------------------
+    // deleted members
+    // ----------------------------------------------------------------------------------------------
+
+    /**
   @brief disabled copy constructor
   */
-  TaskGroup(const TaskGroup&) = delete;
-  
-  /**
+    TaskGroup(const TaskGroup&) = delete;
+
+    /**
   @brief disabled move constructor
   */
-  TaskGroup(TaskGroup&&) = delete;
+    TaskGroup(TaskGroup&&) = delete;
 
-  /**
+    /**
   @brief disabled copy assignment
   */
-  TaskGroup& operator = (TaskGroup&&) = delete;
+    TaskGroup& operator=(TaskGroup&&) = delete;
 
-  /**
+    /**
   @brief disabled move assignment
   */
-  TaskGroup& operator = (const TaskGroup&) = delete;
-  
-  /**
+    TaskGroup& operator=(const TaskGroup&) = delete;
+
+    /**
   @brief obtains the executor that creates this task group
 
   The running executor of a task group is the executor that creates the task group.
@@ -100,13 +100,13 @@ class TaskGroup {
   });
   @endcode
   */
-  Executor& executor();
-  
-  // ----------------------------------------------------------------------------------------------
-  // async methods
-  // ----------------------------------------------------------------------------------------------
+    Executor& executor();
 
-  /**
+    // ----------------------------------------------------------------------------------------------
+    // async methods
+    // ----------------------------------------------------------------------------------------------
+
+    /**
   @brief runs the given callable asynchronously
 
   @tparam F callable type
@@ -138,10 +138,10 @@ class TaskGroup {
   });
   @endcode
   */
-  template <typename F>
-  auto async(F&& f);
-  
-  /**
+    template<typename F>
+    auto async(F&& f);
+
+    /**
   @brief runs the given callable asynchronously
 
   @tparam F callable type
@@ -162,14 +162,14 @@ class TaskGroup {
   @endcode
 
   */
-  template <typename P, typename F>
-  auto async(P&& params, F&& f);
-  
-  // ----------------------------------------------------------------------------------------------
-  // silent async methods
-  // ----------------------------------------------------------------------------------------------
+    template<typename P, typename F>
+    auto async(P&& params, F&& f);
 
-  /**
+    // ----------------------------------------------------------------------------------------------
+    // silent async methods
+    // ----------------------------------------------------------------------------------------------
+
+    /**
   @brief runs the given function asynchronously without returning any future object
 
   @tparam F callable type
@@ -191,10 +191,10 @@ class TaskGroup {
   @endcode
 
   */
-  template <typename F>
-  void silent_async(F&& f);
-  
-  /**
+    template<typename F>
+    void silent_async(F&& f);
+
+    /**
   @brief runs the given function asynchronously without returning any future object
 
   @tparam F callable type
@@ -212,14 +212,14 @@ class TaskGroup {
   });
   @endcode
   */
-  template <typename P, typename F>
-  void silent_async(P&& params, F&& f);
-  
-  // ----------------------------------------------------------------------------------------------
-  // dependent async methods
-  // ----------------------------------------------------------------------------------------------
-  
-  /**
+    template<typename P, typename F>
+    void silent_async(P&& params, F&& f);
+
+    // ----------------------------------------------------------------------------------------------
+    // dependent async methods
+    // ----------------------------------------------------------------------------------------------
+
+    /**
   @brief runs the given function asynchronously 
          when the given predecessors finish
   
@@ -254,11 +254,11 @@ class TaskGroup {
   });
   @endcode
   */
-  template <typename F, typename... Tasks>
-  requires (std::same_as<std::decay_t<Tasks>, AsyncTask> && ...)
-  auto dependent_async(F&& func, Tasks&&... tasks);
-  
-  /**
+    template<typename F, typename... Tasks>
+    requires (std::same_as<std::decay_t<Tasks>, AsyncTask> && ...)
+    auto dependent_async(F&& func, Tasks&&... tasks);
+
+    /**
   @brief runs the given function asynchronously
          when the given predecessors finish
   
@@ -297,11 +297,11 @@ class TaskGroup {
   });
   @endcode
   */
-  template <TaskParamsLike P, typename F, typename... Tasks>
-  requires (std::same_as<std::decay_t<Tasks>, AsyncTask> && ...)
-  auto dependent_async(P&& params, F&& func, Tasks&&... tasks);
-  
-  /**
+    template<TaskParamsLike P, typename F, typename... Tasks>
+    requires (std::same_as<std::decay_t<Tasks>, AsyncTask> && ...)
+    auto dependent_async(P&& params, F&& func, Tasks&&... tasks);
+
+    /**
   @brief runs the given function asynchronously 
          when the given range of predecessors finish
   
@@ -339,11 +339,11 @@ class TaskGroup {
   }); 
   @endcode
   */
-  template <typename F, typename I>
-  requires (!std::same_as<std::decay_t<I>, AsyncTask>)
-  auto dependent_async(F&& func, I first, I last);
-  
-  /**
+    template<typename F, typename I>
+    requires (!std::same_as<std::decay_t<I>, AsyncTask>)
+    auto dependent_async(F&& func, I first, I last);
+
+    /**
   @brief runs the given function asynchronously 
          when the given range of predecessors finish
   
@@ -385,16 +385,16 @@ class TaskGroup {
   });
   @endcode
   */
-  template <TaskParamsLike P, typename F, typename I>
-  requires (!std::same_as<std::decay_t<I>, AsyncTask>)
-  auto dependent_async(P&& params, F&& func, I first, I last);
+    template<TaskParamsLike P, typename F, typename I>
+    requires (!std::same_as<std::decay_t<I>, AsyncTask>)
+    auto dependent_async(P&& params, F&& func, I first, I last);
 
-  
-  // ----------------------------------------------------------------------------------------------
-  // silent dependent async methods
-  // ----------------------------------------------------------------------------------------------
 
-  /**
+    // ----------------------------------------------------------------------------------------------
+    // silent dependent async methods
+    // ----------------------------------------------------------------------------------------------
+
+    /**
   @brief runs the given function asynchronously 
          when the given predecessors finish
 
@@ -422,11 +422,11 @@ class TaskGroup {
   });
   @endcode
   */
-  template <typename F, typename... Tasks>
-  requires (std::same_as<std::decay_t<Tasks>, AsyncTask> && ...)
-  tf::AsyncTask silent_dependent_async(F&& func, Tasks&&... tasks);
-  
-  /**
+    template<typename F, typename... Tasks>
+    requires (std::same_as<std::decay_t<Tasks>, AsyncTask> && ...)
+    tf::AsyncTask silent_dependent_async(F&& func, Tasks&&... tasks);
+
+    /**
   @brief runs the given function asynchronously 
          when the given predecessors finish
   
@@ -458,11 +458,11 @@ class TaskGroup {
   }); 
   @endcode
   */
-  template <TaskParamsLike P, typename F, typename... Tasks>
-  requires (std::same_as<std::decay_t<Tasks>, AsyncTask> && ...)
-  tf::AsyncTask silent_dependent_async(P&& params, F&& func, Tasks&&... tasks);
-  
-  /**
+    template<TaskParamsLike P, typename F, typename... Tasks>
+    requires (std::same_as<std::decay_t<Tasks>, AsyncTask> && ...)
+    tf::AsyncTask silent_dependent_async(P&& params, F&& func, Tasks&&... tasks);
+
+    /**
   @brief runs the given function asynchronously 
          when the given range of predecessors finish
   
@@ -495,11 +495,11 @@ class TaskGroup {
   }); 
   @endcode
   */
-  template <typename F, typename I>
-  requires (!std::same_as<std::decay_t<I>, AsyncTask>)
-  tf::AsyncTask silent_dependent_async(F&& func, I first, I last);
-  
-  /**
+    template<typename F, typename I>
+    requires (!std::same_as<std::decay_t<I>, AsyncTask>)
+    tf::AsyncTask silent_dependent_async(F&& func, I first, I last);
+
+    /**
   @brief runs the given function asynchronously 
          when the given range of predecessors finish
   
@@ -534,16 +534,16 @@ class TaskGroup {
   }); 
   @endcode
   */
-  template <TaskParamsLike P, typename F, typename I>
-  requires (!std::same_as<std::decay_t<I>, AsyncTask>)
-  tf::AsyncTask silent_dependent_async(P&& params, F&& func, I first, I last);
+    template<TaskParamsLike P, typename F, typename I>
+    requires (!std::same_as<std::decay_t<I>, AsyncTask>)
+    tf::AsyncTask silent_dependent_async(P&& params, F&& func, I first, I last);
 
 
-  // ----------------------------------------------------------------------------------------------
-  // cooperative execution methods
-  // ----------------------------------------------------------------------------------------------
-  
-  /**
+    // ----------------------------------------------------------------------------------------------
+    // cooperative execution methods
+    // ----------------------------------------------------------------------------------------------
+
+    /**
   @brief corun all tasks spawned by this task group with other workers
 
   Coruns all tasks spawned by this task group cooperatively with other workers in
@@ -575,9 +575,9 @@ class TaskGroup {
   Note that only the parent worker of this task group (the worker who creates it) 
   can call this corun.
   */
-  void corun();
-  
-  /**
+    void corun();
+
+    /**
   @brief cancel all tasks in this task group
   
   Marks the task group as cancelled to stop any not-yet-started tasks in the group from running.
@@ -633,9 +633,9 @@ class TaskGroup {
   ensure safe completion or cancellation. 
   Failing to do so results in undefined behavior.
   */
-  void cancel();
-  
-  /**
+    void cancel();
+
+    /**
   @brief queries if the task group has been cancelled
 
   @return `true` if the task group has been marked as cancelled or `false` otherwise
@@ -658,9 +658,9 @@ class TaskGroup {
   and ensure safe completion or cancellation. 
   Failing to do so results in undefined behavior.
   */
-  bool is_cancelled();
-  
-  /**
+    bool is_cancelled();
+
+    /**
   @brief queries the number of tasks currently in this task group
 
   @return the number of tasks currently in this task group
@@ -684,67 +684,62 @@ class TaskGroup {
   });
   @endcode
   */
-  size_t size() const;
+    size_t size() const;
 
-  private:
+    private:
 
-  /**
+    /**
   @private
   */
-  explicit TaskGroup(Executor&, Worker&);
-  
-  /**
-  @private
-  */
-  Executor& _executor;
+    explicit TaskGroup(Executor&, Worker&);
 
-  /**
+    /**
   @private
   */
-  Worker& _worker;
-  
-  /**
+    Executor& _executor;
+
+    /**
   @private
   */
-  NodeBase _node_base;
+    Worker& _worker;
+
+    /**
+  @private
+  */
+    NodeBase _node_base;
 };
 
 // constructor
-inline TaskGroup::TaskGroup(Executor& executor, Worker& worker) : 
-  _executor  {executor}, 
-  _worker    {worker}, 
-  _node_base {NSTATE::IMPLICITLY_ANCHORED, ESTATE::NONE, nullptr, 0} {
-}
+inline TaskGroup::TaskGroup(Executor& executor, Worker& worker):
+    _executor{executor}, _worker{worker}, _node_base{NSTATE::IMPLICITLY_ANCHORED, ESTATE::NONE, nullptr, 0} { }
 
 // Function: executor
 inline Executor& TaskGroup::executor() {
-  return _executor;
+    return _executor;
 }
 
 // Function: corun
 inline void TaskGroup::corun() {
-  {
-    ExplicitAnchorGuard anchor(&_node_base);
-    _executor._corun_until(_worker, [this] () -> bool {
-      return _node_base._join_counter.load(std::memory_order_acquire) == 0;
-    });
-  }
-  _node_base._rethrow_exception();
+    {
+        ExplicitAnchorGuard anchor(&_node_base);
+        _executor._corun_until(_worker, [this]() -> bool { return _node_base._join_counter.load(std::memory_order_acquire) == 0; });
+    }
+    _node_base._rethrow_exception();
 }
 
 // Function: cancel
 inline void TaskGroup::cancel() {
-  _node_base._estate.fetch_or(ESTATE::CANCELLED, std::memory_order_relaxed);
+    _node_base._estate.fetch_or(ESTATE::CANCELLED, std::memory_order_relaxed);
 }
 
 // Function: is_cancelled
-inline bool TaskGroup::is_cancelled() { 
-  return _node_base._estate.load(std::memory_order_relaxed) & ESTATE::CANCELLED;
+inline bool TaskGroup::is_cancelled() {
+    return _node_base._estate.load(std::memory_order_relaxed) & ESTATE::CANCELLED;
 }
 
 // Function: size
 inline size_t TaskGroup::size() const {
-  return _node_base._join_counter.load(std::memory_order_relaxed);
+    return _node_base._join_counter.load(std::memory_order_relaxed);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -752,37 +747,33 @@ inline size_t TaskGroup::size() const {
 // ------------------------------------------------------------------------------------------------
 
 // Function: silent_async
-template <typename F>
+template<typename F>
 void TaskGroup::silent_async(F&& f) {
-  silent_async(DefaultTaskParams{}, std::forward<F>(f));
+    silent_async(DefaultTaskParams{}, std::forward<F>(f));
 }
 
 // Function: silent_async
-template <typename P, typename F>
+template<typename P, typename F>
 void TaskGroup::silent_async(P&& params, F&& f) {
-  _node_base._join_counter.fetch_add(1, std::memory_order_relaxed);
-  _executor._silent_async(
-    std::forward<P>(params), std::forward<F>(f), nullptr, &_node_base
-  );
+    _node_base._join_counter.fetch_add(1, std::memory_order_relaxed);
+    _executor._silent_async(std::forward<P>(params), std::forward<F>(f), nullptr, &_node_base);
 }
 
 // ------------------------------------------------------------------------------------------------
-// TaskGroup::async 
+// TaskGroup::async
 // ------------------------------------------------------------------------------------------------
 
 // Function: async
-template <typename F>
+template<typename F>
 auto TaskGroup::async(F&& f) {
-  return async(DefaultTaskParams{}, std::forward<F>(f));
+    return async(DefaultTaskParams{}, std::forward<F>(f));
 }
 
 // Function: async
-template <typename P, typename F>
+template<typename P, typename F>
 auto TaskGroup::async(P&& params, F&& f) {
-  _node_base._join_counter.fetch_add(1, std::memory_order_relaxed);
-  return _executor._async(
-    std::forward<P>(params), std::forward<F>(f), nullptr, &_node_base
-  );
+    _node_base._join_counter.fetch_add(1, std::memory_order_relaxed);
+    return _executor._async(std::forward<P>(params), std::forward<F>(f), nullptr, &_node_base);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -790,43 +781,33 @@ auto TaskGroup::async(P&& params, F&& f) {
 // ------------------------------------------------------------------------------------------------
 
 // Function: silent_dependent_async
-template <typename F, typename... Tasks>
+template<typename F, typename... Tasks>
 requires (std::same_as<std::decay_t<Tasks>, AsyncTask> && ...)
 tf::AsyncTask TaskGroup::silent_dependent_async(F&& func, Tasks&&... tasks) {
-  return silent_dependent_async(
-    DefaultTaskParams{}, std::forward<F>(func), std::forward<Tasks>(tasks)...
-  );
+    return silent_dependent_async(DefaultTaskParams{}, std::forward<F>(func), std::forward<Tasks>(tasks)...);
 }
 
 // Function: silent_dependent_async
-template <TaskParamsLike P, typename F, typename... Tasks>
+template<TaskParamsLike P, typename F, typename... Tasks>
 requires (std::same_as<std::decay_t<Tasks>, AsyncTask> && ...)
-tf::AsyncTask TaskGroup::silent_dependent_async(
-  P&& params, F&& func, Tasks&&... tasks 
-){
-  std::array<AsyncTask, sizeof...(Tasks)> array = { std::forward<Tasks>(tasks)... };
-  return silent_dependent_async(
-    std::forward<P>(params), std::forward<F>(func), array.begin(), array.end()
-  );
+tf::AsyncTask TaskGroup::silent_dependent_async(P&& params, F&& func, Tasks&&... tasks) {
+    std::array<AsyncTask, sizeof...(Tasks)> array = {std::forward<Tasks>(tasks)...};
+    return silent_dependent_async(std::forward<P>(params), std::forward<F>(func), array.begin(), array.end());
 }
 
 // Function: silent_dependent_async
-template <typename F, typename I>
+template<typename F, typename I>
 requires (!std::same_as<std::decay_t<I>, AsyncTask>)
 tf::AsyncTask TaskGroup::silent_dependent_async(F&& func, I first, I last) {
-  return silent_dependent_async(DefaultTaskParams{}, std::forward<F>(func), first, last);
+    return silent_dependent_async(DefaultTaskParams{}, std::forward<F>(func), first, last);
 }
 
 // Function: silent_dependent_async
-template <TaskParamsLike P, typename F, typename I>
+template<TaskParamsLike P, typename F, typename I>
 requires (!std::same_as<std::decay_t<I>, AsyncTask>)
-tf::AsyncTask TaskGroup::silent_dependent_async(
-  P&& params, F&& func, I first, I last
-) {
-  _node_base._join_counter.fetch_add(1, std::memory_order_relaxed);
-  return _executor._silent_dependent_async(
-    std::forward<P>(params), std::forward<F>(func), first, last, nullptr, &_node_base
-  );
+tf::AsyncTask TaskGroup::silent_dependent_async(P&& params, F&& func, I first, I last) {
+    _node_base._join_counter.fetch_add(1, std::memory_order_relaxed);
+    return _executor._silent_dependent_async(std::forward<P>(params), std::forward<F>(func), first, last, nullptr, &_node_base);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -834,37 +815,33 @@ tf::AsyncTask TaskGroup::silent_dependent_async(
 // ------------------------------------------------------------------------------------------------
 
 // Function: dependent_async
-template <typename F, typename... Tasks>
+template<typename F, typename... Tasks>
 requires (std::same_as<std::decay_t<Tasks>, AsyncTask> && ...)
 auto TaskGroup::dependent_async(F&& func, Tasks&&... tasks) {
-  return dependent_async(DefaultTaskParams{}, std::forward<F>(func), std::forward<Tasks>(tasks)...);
+    return dependent_async(DefaultTaskParams{}, std::forward<F>(func), std::forward<Tasks>(tasks)...);
 }
 
 // Function: dependent_async
-template <TaskParamsLike P, typename F, typename... Tasks>
+template<TaskParamsLike P, typename F, typename... Tasks>
 requires (std::same_as<std::decay_t<Tasks>, AsyncTask> && ...)
 auto TaskGroup::dependent_async(P&& params, F&& func, Tasks&&... tasks) {
-  std::array<AsyncTask, sizeof...(Tasks)> array = { std::forward<Tasks>(tasks)... };
-  return dependent_async(
-    std::forward<P>(params), std::forward<F>(func), array.begin(), array.end()
-  );
+    std::array<AsyncTask, sizeof...(Tasks)> array = {std::forward<Tasks>(tasks)...};
+    return dependent_async(std::forward<P>(params), std::forward<F>(func), array.begin(), array.end());
 }
 
 // Function: dependent_async
-template <typename F, typename I>
+template<typename F, typename I>
 requires (!std::same_as<std::decay_t<I>, AsyncTask>)
 auto TaskGroup::dependent_async(F&& func, I first, I last) {
-  return dependent_async(DefaultTaskParams{}, std::forward<F>(func), first, last);
+    return dependent_async(DefaultTaskParams{}, std::forward<F>(func), first, last);
 }
 
 // Function: dependent_async
-template <TaskParamsLike P, typename F, typename I>
+template<TaskParamsLike P, typename F, typename I>
 requires (!std::same_as<std::decay_t<I>, AsyncTask>)
 auto TaskGroup::dependent_async(P&& params, F&& func, I first, I last) {
-  _node_base._join_counter.fetch_add(1, std::memory_order_relaxed);
-  return _executor._dependent_async(
-    std::forward<P>(params), std::forward<F>(func), first, last, nullptr, &_node_base
-  );
+    _node_base._join_counter.fetch_add(1, std::memory_order_relaxed);
+    return _executor._dependent_async(std::forward<P>(params), std::forward<F>(func), first, last, nullptr, &_node_base);
 }
 
 // ----------------------------------------------------------------------------
@@ -873,12 +850,12 @@ auto TaskGroup::dependent_async(P&& params, F&& func, I first, I last) {
 
 // Procedure: task_group
 inline TaskGroup Executor::task_group() {
-  Worker* w = this_worker();
-  if(w == nullptr) {
-    TF_THROW("task_group can only created by a worker of the executor");
-  }
-  return TaskGroup(*this, *w);
+    Worker* w = this_worker();
+    if (w == nullptr) {
+        TF_THROW("task_group can only created by a worker of the executor");
+    }
+    return TaskGroup(*this, *w);
 }
 
 
-}  // end of namespace tf -----------------------------------------------------
+}  // namespace tf

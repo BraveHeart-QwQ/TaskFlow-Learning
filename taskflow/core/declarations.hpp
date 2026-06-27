@@ -29,10 +29,10 @@ class TFProfObserver;
 class TFProfManager;
 class ExplicitAnchorGuard;
 
-template <typename T>
+template<typename T>
 class Future;
 
-template <typename...Fs>
+template<typename... Fs>
 class Pipeline;
 
 // ----------------------------------------------------------------------------
@@ -48,18 +48,14 @@ class cudaFlowLinearOptimizer;
 class cudaFlowSequentialOptimizer;
 class cudaFlowRoundRobinOptimizer;
 
-template <typename C, typename D>
+template<typename C, typename D>
 class cudaGraphExecBase;
 
 // ----------------------------------------------------------------------------
-// struct 
+// struct
 // ----------------------------------------------------------------------------
 class TaskParams;
 class DefaultTaskParams;
 
 
-}  // end of namespace tf -----------------------------------------------------
-
-
-
-
+}  // namespace tf

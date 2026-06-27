@@ -1,14 +1,14 @@
 #pragma once
 
+#include "os.hpp"
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
-#include <memory_resource>
 #include <memory>
-#include <atomic>
+#include <memory_resource>
 #include <thread>
 #include <utility>
-#include "os.hpp"
 
 /**
 @file object_pool.hpp
@@ -42,34 +42,34 @@ tf::ObjectPool<MyTask, 5, tf::TaggedHead128> pool;
 @see TaggedHead64 for an 8-byte alternative that is lock-free on all 64-bit
      platforms at the cost of a narrower version counter.
 */
-struct TaggedHead128 {
-
-  /**
+struct TaggedHead128
+{
+    /**
   @brief block address representation
   */
-  using pointer_type = uintptr_t;
+    using pointer_type = uintptr_t;
 
-  /**
+    /**
   @brief ABA version counter representation
   */
-  using tag_type = uintptr_t;
+    using tag_type = uintptr_t;
 
-  /**
+    /**
   @brief block address (reinterpret-cast to/from @c ObjectBlock*)
   */
-  pointer_type ptr {0};
+    pointer_type ptr{0};
 
-  /**
+    /**
   @brief ABA version counter; incremented on every push and pop
   */
-  tag_type tag {0};
+    tag_type tag{0};
 
-  /**
+    /**
   @brief constructs a null, zero-tagged head
   */
-  TaggedHead128() = default;
+    TaggedHead128() = default;
 
-  /**
+    /**
   @brief constructs a head with an explicit block address and version counter
 
   @param p block address as @c uintptr_t
@@ -79,9 +79,9 @@ struct TaggedHead128 {
   tf::TaggedHead128 head(reinterpret_cast<uintptr_t>(block), 0);
   @endcode
   */
-  TaggedHead128(pointer_type p, tag_type t) noexcept : ptr{p}, tag{t} {}
+    TaggedHead128(pointer_type p, tag_type t) noexcept: ptr{p}, tag{t} { }
 
-  /**
+    /**
   @brief returns the stored block address
 
   @code{.cpp}
@@ -89,9 +89,11 @@ struct TaggedHead128 {
   auto p = head.get_ptr();  // p == reinterpret_cast<uintptr_t>(block)
   @endcode
   */
-  pointer_type get_ptr() const noexcept { return ptr; }
+    pointer_type get_ptr() const noexcept {
+        return ptr;
+    }
 
-  /**
+    /**
   @brief returns the ABA version counter
 
   @code{.cpp}
@@ -99,7 +101,9 @@ struct TaggedHead128 {
   auto t = head.get_tag();  // t == 7
   @endcode
   */
-  tag_type get_tag() const noexcept { return tag; }
+    tag_type get_tag() const noexcept {
+        return tag;
+    }
 };
 
 // ----------------------------------------------------------------------------
@@ -148,49 +152,52 @@ tf::ObjectPool<MyTask, 5, tf::TaggedHead64<39>> pool_sv39;
 @see TaggedHead128 for a variant with a full 64-bit version counter that may
      use a lock-based fallback on platforms without 128-bit CAS.
 */
-template <int PtrBits = TF_POINTER_BITS>
-struct TaggedHead64 {
-  static_assert(64 - PtrBits >= 16,
-    "TaggedHead64 requires at least 16 tag bits for ABA safety "
-    "(PtrBits must be <= 48); use TaggedHead128 instead");
+template<int PtrBits = TF_POINTER_BITS>
+struct TaggedHead64
+{
+    static_assert(
+        64 - PtrBits >= 16,
+        "TaggedHead64 requires at least 16 tag bits for ABA safety "
+        "(PtrBits must be <= 48); use TaggedHead128 instead"
+    );
 
-  /**
+    /**
   @brief block address representation
   */
-  using pointer_type = uintptr_t;
+    using pointer_type = uintptr_t;
 
-  /**
+    /**
   @brief ABA version counter representation
   */
-  using tag_type = uint16_t;
+    using tag_type = uint16_t;
 
-  /**
+    /**
   @brief bits reserved for the block address
   */
-  static constexpr int PTR_BITS = PtrBits;
+    static constexpr int PTR_BITS = PtrBits;
 
-  /**
+    /**
   @brief bits reserved for the version counter
   */
-  static constexpr int TAG_BITS = 64 - PtrBits;
+    static constexpr int TAG_BITS = 64 - PtrBits;
 
-  /**
+    /**
   @brief mask isolating the address field
   */
-  static constexpr pointer_type PTR_MASK = (pointer_type{1} << PTR_BITS) - 1;
+    static constexpr pointer_type PTR_MASK = (pointer_type{1} << PTR_BITS) - 1;
 
-  /**
+    /**
   @brief packed word: high @c TAG_BITS bits hold the version tag, low
          @c PTR_BITS bits hold the address
   */
-  uintptr_t bits {0};
+    uintptr_t bits{0};
 
-  /**
+    /**
   @brief constructs a null, zero-tagged head
   */
-  TaggedHead64() = default;
+    TaggedHead64() = default;
 
-  /**
+    /**
   @brief constructs a head with an explicit block address and version counter
 
   @param p block address as @c uintptr_t; only the low @c PtrBits bits are stored
@@ -200,10 +207,9 @@ struct TaggedHead64 {
   tf::TaggedHead64<> head(reinterpret_cast<uintptr_t>(block), 0);
   @endcode
   */
-  TaggedHead64(pointer_type p, tag_type t) noexcept
-    : bits{ (p & PTR_MASK) | (static_cast<uintptr_t>(t) << PTR_BITS) } {}
+    TaggedHead64(pointer_type p, tag_type t) noexcept: bits{(p & PTR_MASK) | (static_cast<uintptr_t>(t) << PTR_BITS)} { }
 
-  /**
+    /**
   @brief returns the block address
 
   @code{.cpp}
@@ -211,9 +217,11 @@ struct TaggedHead64 {
   auto p = head.get_ptr();  // p == reinterpret_cast<uintptr_t>(block)
   @endcode
   */
-  pointer_type get_ptr() const noexcept { return bits & PTR_MASK; }
+    pointer_type get_ptr() const noexcept {
+        return bits & PTR_MASK;
+    }
 
-  /**
+    /**
   @brief returns the 16-bit ABA version counter
 
   @code{.cpp}
@@ -221,7 +229,9 @@ struct TaggedHead64 {
   auto t = head.get_tag();  // t == 7
   @endcode
   */
-  tag_type get_tag() const noexcept { return static_cast<tag_type>(bits >> PTR_BITS); }
+    tag_type get_tag() const noexcept {
+        return static_cast<tag_type>(bits >> PTR_BITS);
+    }
 };
 
 // ----------------------------------------------------------------------------
@@ -248,66 +258,64 @@ standard-layout, so ObjectBlock remains standard-layout and @c offsetof
 stays well-defined. See the @c next_free field declaration below for the
 race scenario that motivates the atomic type.
 */
-template <typename T>
-struct ObjectBlock {
-
-  /**
+template<typename T>
+struct ObjectBlock
+{
+    /**
   @brief index of the shard that owns this block
   */
-  uint16_t pool_id;
+    uint16_t pool_id;
 
-  // Intrusive free-list link. Must be atomic to avoid a formal data race
-  // between push_free writing next_free and a concurrent pop_free reading it.
-  //
-  // The race arises from a *stale pointer* held by a thread that loses a CAS.
-  // Consider this interleaving (free list: [b -> null]):
-  //
-  //   Thread A (pop_free):  loads _free_head = {b, 5}  <-- cur.ptr = b
-  //   Thread B (pop_free):  also loads {b, 5}, wins CAS first,
-  //                         pops b, returns it to the caller
-  //   Thread C (push_free): caller recycles b;
-  //                         C writes b->next_free       <-- non-atomic WRITE
-  //   Thread A (pop_free):  reads cur.ptr->next_free    <-- non-atomic READ
-  //                         (cur.ptr is the stale b!)
-  //
-  // Thread A's CAS will ultimately fail (the version tag changed), so there
-  // is no algorithmic corruption — but the concurrent non-atomic read + write
-  // on the same memory location is a formal data race and undefined behavior
-  // per the C++ memory model. Making next_free atomic eliminates the race by
-  // definition: two concurrent atomic accesses are never a data race.
-  std::atomic<ObjectBlock*> next_free {nullptr};
+    // Intrusive free-list link. Must be atomic to avoid a formal data race
+    // between push_free writing next_free and a concurrent pop_free reading it.
+    //
+    // The race arises from a *stale pointer* held by a thread that loses a CAS.
+    // Consider this interleaving (free list: [b -> null]):
+    //
+    //   Thread A (pop_free):  loads _free_head = {b, 5}  <-- cur.ptr = b
+    //   Thread B (pop_free):  also loads {b, 5}, wins CAS first,
+    //                         pops b, returns it to the caller
+    //   Thread C (push_free): caller recycles b;
+    //                         C writes b->next_free       <-- non-atomic WRITE
+    //   Thread A (pop_free):  reads cur.ptr->next_free    <-- non-atomic READ
+    //                         (cur.ptr is the stale b!)
+    //
+    // Thread A's CAS will ultimately fail (the version tag changed), so there
+    // is no algorithmic corruption — but the concurrent non-atomic read + write
+    // on the same memory location is a formal data race and undefined behavior
+    // per the C++ memory model. Making next_free atomic eliminates the race by
+    // definition: two concurrent atomic accesses are never a data race.
+    std::atomic<ObjectBlock*> next_free{nullptr};
 
-  /**
+    /**
   @brief raw storage for one @c T
   */
-  alignas(T) std::byte storage[sizeof(T)];
+    alignas(T) std::byte storage[sizeof(T)];
 
-  /**
+    /**
   @brief returns a pointer to the stored object
   */
-  T* object() noexcept {
-    return std::launder(reinterpret_cast<T*>(storage));
-  }
+    T* object() noexcept {
+        return std::launder(reinterpret_cast<T*>(storage));
+    }
 
-  /**
+    /**
   @brief returns a const pointer to the stored object
   */
-  const T* object() const noexcept {
-    return std::launder(reinterpret_cast<const T*>(storage));
-  }
+    const T* object() const noexcept {
+        return std::launder(reinterpret_cast<const T*>(storage));
+    }
 
-  /**
+    /**
   @brief recovers the enclosing ObjectBlock from a bare object pointer
 
   Uses @c offsetof(ObjectBlock, storage), which is well-defined because
   ObjectBlock is standard-layout (guaranteed by C++20 for @c std::atomic<T>
   member types).
   */
-  static ObjectBlock* from_object(T* obj) noexcept {
-    return reinterpret_cast<ObjectBlock*>(
-      reinterpret_cast<char*>(obj) - offsetof(ObjectBlock, storage)
-    );
-  }
+    static ObjectBlock* from_object(T* obj) noexcept {
+        return reinterpret_cast<ObjectBlock*>(reinterpret_cast<char*>(obj) - offsetof(ObjectBlock, storage));
+    }
 };
 
 // ----------------------------------------------------------------------------
@@ -404,131 +412,116 @@ amortizes to ~1024 subsequent lock-free pops, yielding negligible mutex overhead
 (roughly 0.001 mutex cost per allocation).
 
 */
-template <typename T, typename H = TaggedHead128, size_t LogSize = 5>
-class ObjectPool {
+template<typename T, typename H = TaggedHead128, size_t LogSize = 5>
+class ObjectPool
+{
+    static_assert(LogSize >= 1 && LogSize <= 15, "LogSize must be in [1, 15]");
 
-  static_assert(LogSize >= 1 && LogSize <= 15,
-    "LogSize must be in [1, 15]");
+    using Block = ObjectBlock<T>;
 
-  using Block = ObjectBlock<T>;
+    static constexpr size_t NumPools = 1u << LogSize;
 
-  static constexpr size_t NumPools = 1u << LogSize;
+    struct alignas(TF_CACHELINE_SIZE) Shard
+    {
+        // Hot path: lock-free Treiber stack of recycled blocks.
+        // _free_head sits on its own cache line (via the Shard alignas) so that
+        // hot-path CAS does not invalidate the line holding _backing's mutex.
+        std::atomic<H> _free_head{H{}};
 
-  struct alignas(TF_CACHELINE_SIZE) Shard {
+        // Cold path: backing allocator for fresh block memory.
+        // alignas pushes _backing to the next cache line, separating it from the
+        // hot _free_head above and preventing hot/cold false sharing.
+        alignas(TF_CACHELINE_SIZE) std::pmr::synchronized_pool_resource _backing{
+            std::pmr::pool_options{.max_blocks_per_chunk = 1024, .largest_required_pool_block = sizeof(Block)}};
 
-    // Hot path: lock-free Treiber stack of recycled blocks.
-    // _free_head sits on its own cache line (via the Shard alignas) so that
-    // hot-path CAS does not invalidate the line holding _backing's mutex.
-    std::atomic<H> _free_head {H{}};
+        void push_free(Block* b) noexcept {
+            H cur = _free_head.load(std::memory_order_relaxed);
+            H next;
+            do {
+                // relaxed: the release CAS below synchronises-with pop_free's acquire,
+                // making this store visible to any thread that subsequently observes b
+                // at the head of the list.
+                b->next_free.store(reinterpret_cast<Block*>(cur.get_ptr()), std::memory_order_relaxed);
+                next = H(reinterpret_cast<typename H::pointer_type>(b), static_cast<typename H::tag_type>(cur.get_tag() + 1));
+            } while (!_free_head.compare_exchange_weak(
+                cur, next,
+                std::memory_order_release,  // publish next_free write to pop_free
+                std::memory_order_relaxed
+            ));
+        }
 
-    // Cold path: backing allocator for fresh block memory.
-    // alignas pushes _backing to the next cache line, separating it from the
-    // hot _free_head above and preventing hot/cold false sharing.
-    alignas(TF_CACHELINE_SIZE) std::pmr::synchronized_pool_resource _backing {
-      std::pmr::pool_options {
-        .max_blocks_per_chunk        = 1024,
-        .largest_required_pool_block = sizeof(Block)
-      }
+        Block* pop_free() noexcept {
+            H cur = _free_head.load(std::memory_order_acquire);
+            while (cur.get_ptr()) {
+                auto* p = reinterpret_cast<Block*>(cur.get_ptr());
+                // relaxed on next_free: the acquire on _free_head (either the load
+                // above or the acquire failure ordering below) synchronises-with the
+                // release CAS in push_free, so the next_free store that preceded it
+                // is already visible to this thread.
+                Block* nx = p->next_free.load(std::memory_order_relaxed);
+                H      next(reinterpret_cast<typename H::pointer_type>(nx), static_cast<typename H::tag_type>(cur.get_tag() + 1));
+                if (_free_head.compare_exchange_weak(
+                        cur, next,
+                        std::memory_order_acquire,  // success: synchronise with push_free
+                        std::memory_order_acquire   // failure: fresh cur must also synchronise
+                    )) {                            //   before the next next_free read
+                    return p;
+                }
+            }
+            return nullptr;
+        }
+
+        Block* allocate_from_backing() {
+            return static_cast<Block*>(_backing.allocate(sizeof(Block), alignof(Block)));
+        }
+
+        void deallocate_to_backing(Block* b) {
+            _backing.deallocate(b, sizeof(Block), alignof(Block));
+        }
     };
 
-    void push_free(Block* b) noexcept {
-      H cur = _free_head.load(std::memory_order_relaxed);
-      H next;
-      do {
-        // relaxed: the release CAS below synchronises-with pop_free's acquire,
-        // making this store visible to any thread that subsequently observes b
-        // at the head of the list.
-        b->next_free.store(
-          reinterpret_cast<Block*>(cur.get_ptr()), std::memory_order_relaxed);
-        next = H(
-          reinterpret_cast<typename H::pointer_type>(b),
-          static_cast<typename H::tag_type>(cur.get_tag() + 1)
-        );
-      } while (!_free_head.compare_exchange_weak(
-        cur, next,
-        std::memory_order_release,   // publish next_free write to pop_free
-        std::memory_order_relaxed
-      ));
+    std::array<Shard, NumPools> _shards;
+
+    // Returns the next shard index for this thread. The thread_local counter
+    // is seeded once from the calling thread's ID hash, spreading different
+    // threads across different starting shards with zero shared state.
+    // Subsequent calls are a bare local increment — no atomic, no cache-line
+    // traffic.
+    //
+    // If thread_local is broken (e.g. MSVC DLL with improper TLS), the counter
+    // degrades to a single shared value and causes contention, but shard
+    // selection remains correct.
+    static size_t _next_shard() noexcept {
+        thread_local size_t counter = std::hash<std::thread::id>{}(std::this_thread::get_id());
+        return counter++ & (NumPools - 1);
     }
 
-    Block* pop_free() noexcept {
-      H cur = _free_head.load(std::memory_order_acquire);
-      while (cur.get_ptr()) {
-        auto*  p  = reinterpret_cast<Block*>(cur.get_ptr());
-        // relaxed on next_free: the acquire on _free_head (either the load
-        // above or the acquire failure ordering below) synchronises-with the
-        // release CAS in push_free, so the next_free store that preceded it
-        // is already visible to this thread.
-        Block* nx = p->next_free.load(std::memory_order_relaxed);
-        H next(
-          reinterpret_cast<typename H::pointer_type>(nx),
-          static_cast<typename H::tag_type>(cur.get_tag() + 1)
-        );
-        if (_free_head.compare_exchange_weak(
-              cur, next,
-              std::memory_order_acquire,  // success: synchronise with push_free
-              std::memory_order_acquire   // failure: fresh cur must also synchronise
-        )) {                              //   before the next next_free read
-          return p;
-        }
-      }
-      return nullptr;
-    }
+    public:
 
-    Block* allocate_from_backing() {
-      return static_cast<Block*>(
-        _backing.allocate(sizeof(Block), alignof(Block))
-      );
-    }
-
-    void deallocate_to_backing(Block* b) {
-      _backing.deallocate(b, sizeof(Block), alignof(Block));
-    }
-  };
-
-  std::array<Shard, NumPools> _shards;
-
-  // Returns the next shard index for this thread. The thread_local counter
-  // is seeded once from the calling thread's ID hash, spreading different
-  // threads across different starting shards with zero shared state.
-  // Subsequent calls are a bare local increment — no atomic, no cache-line
-  // traffic.
-  //
-  // If thread_local is broken (e.g. MSVC DLL with improper TLS), the counter
-  // degrades to a single shared value and causes contention, but shard
-  // selection remains correct.
-  static size_t _next_shard() noexcept {
-    thread_local size_t counter =
-      std::hash<std::thread::id>{}(std::this_thread::get_id());
-    return counter++ & (NumPools - 1);
-  }
-
-  public:
-
-  /**
+    /**
   @brief constructs the allocator with @c 2^LogSize empty shards
 
   Each shard is default-constructed with an empty free stack and an
   uninitialized backing pool. No memory is allocated from the OS until
   the first call to tf::ObjectPool::animate.
   */
-  ObjectPool() = default;
+    ObjectPool() = default;
 
-  /**
+    /**
   @brief disabled copy constructor
 
   ObjectPool owns its shards and backing memory; copying is not meaningful.
   Declare the allocator as a global or long-lived member and share it by
   reference or pointer.
   */
-  ObjectPool(const ObjectPool&) = delete;
+    ObjectPool(const ObjectPool&) = delete;
 
-  /**
+    /**
   @brief disabled copy assignment operator
   */
-  ObjectPool& operator=(const ObjectPool&) = delete;
+    ObjectPool& operator=(const ObjectPool&) = delete;
 
-  /**
+    /**
   @brief destroys the allocator and releases all backing memory to upstream
 
   The destructor of each shard's @c std::pmr::synchronized_pool_resource
@@ -537,9 +530,9 @@ class ObjectPool {
   is called; callers are responsible for recycling all live objects before
   destroying the allocator.
   */
-  ~ObjectPool() = default;
+    ~ObjectPool() = default;
 
-  /**
+    /**
   @brief constructs an object of type @c T in the pool and returns a pointer
 
   @tparam Args constructor argument types
@@ -575,19 +568,20 @@ class ObjectPool {
   Discarding it without recycling leaks both the object's resources and the
   underlying block.
   */
-  template <typename... Args>
-  [[nodiscard]] T* animate(Args&&... args) {
-    auto  sid   = _next_shard();
-    auto& shard = _shards[sid];
+    template<typename... Args>
+    [[nodiscard]] T* animate(Args&&... args) {
+        auto  sid   = _next_shard();
+        auto& shard = _shards[sid];
 
-    Block* block = shard.pop_free();                      // hot path: lock-free
-    if (!block) block = shard.allocate_from_backing();    // cold path: mutex, amortized
+        Block* block = shard.pop_free();  // hot path: lock-free
+        if (!block)
+            block = shard.allocate_from_backing();  // cold path: mutex, amortized
 
-    block->pool_id = static_cast<uint16_t>(sid);
-    return std::construct_at(block->object(), std::forward<Args>(args)...);
-  }
+        block->pool_id = static_cast<uint16_t>(sid);
+        return std::construct_at(block->object(), std::forward<Args>(args)...);
+    }
 
-  /**
+    /**
   @brief destructs the object and returns its storage to the pool
 
   @param obj pointer to a @c T previously returned by tf::ObjectPool::animate,
@@ -618,14 +612,15 @@ class ObjectPool {
   After recycle returns, @c obj is a dangling pointer and must not be
   dereferenced.
   */
-  void recycle(T* obj) {
-    if (!obj) return;
-    auto* block = Block::from_object(obj);
-    std::destroy_at(block->object());
-    _shards[block->pool_id].push_free(block);             // hot path: lock-free
-  }
+    void recycle(T* obj) {
+        if (!obj)
+            return;
+        auto* block = Block::from_object(obj);
+        std::destroy_at(block->object());
+        _shards[block->pool_id].push_free(block);  // hot path: lock-free
+    }
 
-  /**
+    /**
   @brief returns all recycled blocks and backing memory to the system allocator
 
   release calls @c std::pmr::synchronized_pool_resource::release on each
@@ -667,18 +662,18 @@ class ObjectPool {
   while objects are still alive is undefined behavior because the backing
   memory they reside in is freed.
   */
-  void release() {
-    for (auto& shard : _shards) {
-      // Release all backing chunks to upstream first — this covers both blocks
-      // on the free stack and any that were never recycled, since the backing
-      // pool owns memory at the chunk level, not per block.
-      shard._backing.release();
-      // Reset the free stack to null in O(1). Pointers it held are now
-      // dangling (their backing chunks were just freed), so they must be
-      // cleared before the allocator is used again.
-      shard._free_head.store(H{}, std::memory_order_relaxed);
+    void release() {
+        for (auto& shard: _shards) {
+            // Release all backing chunks to upstream first — this covers both blocks
+            // on the free stack and any that were never recycled, since the backing
+            // pool owns memory at the chunk level, not per block.
+            shard._backing.release();
+            // Reset the free stack to null in O(1). Pointers it held are now
+            // dangling (their backing chunks were just freed), so they must be
+            // cleared before the allocator is used again.
+            shard._free_head.store(H{}, std::memory_order_relaxed);
+        }
     }
-  }
 };
 
-} // namespace tf
+}  // namespace tf

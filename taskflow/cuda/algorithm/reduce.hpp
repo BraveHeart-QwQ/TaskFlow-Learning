@@ -15,71 +15,68 @@ namespace tf::detail {
 
 /** @private */
 template<unsigned nt, typename T>
-struct cudaBlockReduce {
+struct cudaBlockReduce
+{
+    static constexpr unsigned group_size = (std::min)(nt, CUDA_WARP_SIZE);
+    static constexpr unsigned num_passes = static_floor_log2<group_size>();
+    static constexpr unsigned num_items  = nt / group_size;
 
-  static constexpr unsigned group_size = (std::min)(nt, CUDA_WARP_SIZE);
-  static constexpr unsigned num_passes = static_floor_log2<group_size>();
-  static constexpr unsigned num_items = nt / group_size;
+    static_assert(nt && (0 == nt % CUDA_WARP_SIZE), "cudaBlockReduce requires num threads to be a multiple of warp_size (32)");
 
-  static_assert(
-    nt && (0 == nt % CUDA_WARP_SIZE),
-    "cudaBlockReduce requires num threads to be a multiple of warp_size (32)"
-  );
+    /** @private */
+    struct Storage
+    {
+        T data[std::max(nt, 2 * group_size)];
+    };
 
-  /** @private */
-  struct Storage {
-    T data[std::max(nt, 2 * group_size)];
-  };
-
-  template<typename op_t>
-  __device__ T operator()(unsigned, T, Storage&, unsigned, op_t, bool = true) const;
+    template<typename op_t>
+    __device__ T operator()(unsigned, T, Storage&, unsigned, op_t, bool = true) const;
 };
 
 // function: reduce to be called from a block
 template<unsigned nt, typename T>
 template<typename op_t>
-__device__ T cudaBlockReduce<nt, T>::operator ()(
-  unsigned tid, T x, Storage& storage, unsigned count, op_t op, bool ret
-) const {
-
-  // Store your data into shared memory.
-  storage.data[tid] = x;
-  __syncthreads();
-
-  if(tid < group_size) {
-    // Each thread scans within its lane.
-    cuda_strided_iterate<group_size, num_items>([&](auto i, auto j) {
-      if(i > 0) {
-        x = op(x, storage.data[j]);
-      }
-    }, tid, count);
+__device__ T cudaBlockReduce<nt, T>::operator()(unsigned tid, T x, Storage& storage, unsigned count, op_t op, bool ret) const {
+    // Store your data into shared memory.
     storage.data[tid] = x;
-  }
-  __syncthreads();
+    __syncthreads();
 
-  auto count2 = count < group_size ? count : group_size;
-  auto first = (1 & num_passes) ? group_size : 0;
-  if(tid < group_size) {
-    storage.data[first + tid] = x;
-  }
-  __syncthreads();
-
-  cuda_iterate<num_passes>([&](auto pass) {
-    if(tid < group_size) {
-      if(auto offset = 1 << pass; tid + offset < count2) {
-        x = op(x, storage.data[first + offset + tid]);
-      }
-      first = group_size - first;
-      storage.data[first + tid] = x;
+    if (tid < group_size) {
+        // Each thread scans within its lane.
+        cuda_strided_iterate<group_size, num_items>(
+            [&](auto i, auto j) {
+            if (i > 0) {
+                x = op(x, storage.data[j]);
+            }
+            },
+            tid, count);
+        storage.data[tid] = x;
     }
     __syncthreads();
-  });
 
-  if(ret) {
-    x = storage.data[0];
+    auto count2 = count < group_size ? count : group_size;
+    auto first  = (1 & num_passes) ? group_size : 0;
+    if (tid < group_size) {
+        storage.data[first + tid] = x;
+    }
     __syncthreads();
-  }
-  return x;
+
+    cuda_iterate<num_passes>([&](auto pass) {
+        if (tid < group_size) {
+            if (auto offset = 1 << pass; tid + offset < count2) {
+                x = op(x, storage.data[first + offset + tid]);
+            }
+            first                     = group_size - first;
+            storage.data[first + tid] = x;
+        }
+        __syncthreads();
+    });
+
+    if (ret) {
+        x = storage.data[0];
+        __syncthreads();
+    }
+    return x;
 }
 
 // ----------------------------------------------------------------------------
@@ -89,57 +86,43 @@ __device__ T cudaBlockReduce<nt, T>::operator ()(
 /**
 @private 
 */
-template <size_t nt, size_t vt, typename I, typename T, typename O>
-__global__ void cuda_reduce_kernel(
-  I input, unsigned count, T* res, O op, void* ptr
-) {
-  
-  using U = typename std::iterator_traits<I>::value_type;
+template<size_t nt, size_t vt, typename I, typename T, typename O>
+__global__ void cuda_reduce_kernel(I input, unsigned count, T* res, O op, void* ptr) {
+    using U = typename std::iterator_traits<I>::value_type;
 
-  __shared__ typename cudaBlockReduce<nt, U>::Storage shm;
-  
-  auto tid = threadIdx.x;
-  auto bid = blockIdx.x;
-  auto tile = cuda_get_tile(bid, nt*vt, count);
-  auto x = cuda_mem_to_reg_strided<nt, vt>(
-    input + tile.begin, tid, tile.count()
-  );
+    __shared__ typename cudaBlockReduce<nt, U>::Storage shm;
 
-  // reduce multiple values per thread into a scalar.
-  U s;
-  cuda_strided_iterate<nt, vt>(
-    [&] (auto i, auto) { s = i ? op(s, x[i]) : x[0]; }, tid, tile.count()
-  );
-  // reduce to a scalar per block.
-  s = cudaBlockReduce<nt, U>()(
-    tid, s, shm, (tile.count() < nt ? tile.count() : nt), op, false
-  );
+    auto tid  = threadIdx.x;
+    auto bid  = blockIdx.x;
+    auto tile = cuda_get_tile(bid, nt * vt, count);
+    auto x    = cuda_mem_to_reg_strided<nt, vt>(input + tile.begin, tid, tile.count());
 
-  if(!tid) {
-    auto buf = static_cast<U*>(ptr);
-    (count <= nt*vt) ? *res = op(*res, s) : buf[bid] = s;
-  }
+    // reduce multiple values per thread into a scalar.
+    U s;
+    cuda_strided_iterate<nt, vt>([&](auto i, auto) { s = i ? op(s, x[i]) : x[0]; }, tid, tile.count());
+    // reduce to a scalar per block.
+    s = cudaBlockReduce<nt, U>()(tid, s, shm, (tile.count() < nt ? tile.count() : nt), op, false);
+
+    if (!tid) {
+        auto buf = static_cast<U*>(ptr);
+        (count <= nt * vt) ? * res = op(*res, s) : buf[bid] = s;
+    }
 }
 
 /** @private */
-template <typename P, typename I, typename T, typename O>
-void cuda_reduce_loop(
-  P&& p, I input, unsigned count, T* res, O op, void* ptr
-) {
+template<typename P, typename I, typename T, typename O>
+void cuda_reduce_loop(P&& p, I input, unsigned count, T* res, O op, void* ptr) {
+    using U = typename std::iterator_traits<I>::value_type;
+    using E = std::decay_t<P>;
 
-  using U = typename std::iterator_traits<I>::value_type;
-  using E = std::decay_t<P>;
+    auto buf = static_cast<U*>(ptr);
+    auto B   = E::num_blocks(count);
 
-  auto buf = static_cast<U*>(ptr);
-  auto B = E::num_blocks(count);
+    cuda_reduce_kernel<E::nt, E::vt><<<B, E::nt, 0, p.stream()>>>(input, count, res, op, ptr);
 
-  cuda_reduce_kernel<E::nt, E::vt><<<B, E::nt, 0, p.stream()>>>(
-    input, count, res, op, ptr
-  );
-
-  if(B > 1) {
-    cuda_reduce_loop(p, buf, B, res, op, buf+B);
-  }
+    if (B > 1) {
+        cuda_reduce_loop(p, buf, B, res, op, buf + B);
+    }
 }
 
 // ----------------------------------------------------------------------------
@@ -149,77 +132,63 @@ void cuda_reduce_loop(
 /**
 @private
 */
-template <size_t nt, size_t vt, typename I, typename T, typename O>
-__global__ void cuda_uninitialized_reduce_kernel(
-  I input, unsigned count, T* res, O op, void* ptr
-) {
+template<size_t nt, size_t vt, typename I, typename T, typename O>
+__global__ void cuda_uninitialized_reduce_kernel(I input, unsigned count, T* res, O op, void* ptr) {
+    using U = typename std::iterator_traits<I>::value_type;
 
-  using U = typename std::iterator_traits<I>::value_type;
+    __shared__ typename cudaBlockReduce<nt, U>::Storage shm;
 
-  __shared__ typename cudaBlockReduce<nt, U>::Storage shm;
+    auto tid  = threadIdx.x;
+    auto bid  = blockIdx.x;
+    auto tile = cuda_get_tile(bid, nt * vt, count);
+    auto x    = cuda_mem_to_reg_strided<nt, vt>(input + tile.begin, tid, tile.count());
 
-  auto tid = threadIdx.x;
-  auto bid = blockIdx.x;
-  auto tile = cuda_get_tile(bid, nt*vt, count);
-  auto x = cuda_mem_to_reg_strided<nt, vt>(
-    input + tile.begin, tid, tile.count()
-  );
+    // reduce multiple values per thread into a scalar.
+    U s;
+    cuda_strided_iterate<nt, vt>([&](auto i, auto) { s = i ? op(s, x[i]) : x[0]; }, tid, tile.count());
 
-  // reduce multiple values per thread into a scalar.
-  U s;
-  cuda_strided_iterate<nt, vt>(
-    [&] (auto i, auto) { s = i ? op(s, x[i]) : x[0]; }, tid, tile.count()
-  );
+    // reduce to a scalar per block.
+    s = cudaBlockReduce<nt, U>()(tid, s, shm, (tile.count() < nt ? tile.count() : nt), op, false);
 
-  // reduce to a scalar per block.
-  s = cudaBlockReduce<nt, U>()(
-    tid, s, shm, (tile.count() < nt ? tile.count() : nt), op, false
-  );
-
-  if(!tid) {
-    auto buf = static_cast<U*>(ptr);
-    (count <= nt*vt) ? *res = s : buf[bid] = s;
-  }
+    if (!tid) {
+        auto buf = static_cast<U*>(ptr);
+        (count <= nt * vt) ? * res = s : buf[bid] = s;
+    }
 }
 
 /** 
 @private 
 */
-template <typename P, typename I, typename T, typename O>
-void cuda_uninitialized_reduce_loop(
-  P&& p, I input, unsigned count, T* res, O op, void* ptr
-) {
+template<typename P, typename I, typename T, typename O>
+void cuda_uninitialized_reduce_loop(P&& p, I input, unsigned count, T* res, O op, void* ptr) {
+    using U = typename std::iterator_traits<I>::value_type;
+    using E = std::decay_t<P>;
 
-  using U = typename std::iterator_traits<I>::value_type;
-  using E = std::decay_t<P>;
+    auto buf = static_cast<U*>(ptr);
+    auto B   = (count + E::nv - 1) / E::nv;
 
-  auto buf = static_cast<U*>(ptr);
-  auto B = (count + E::nv - 1) / E::nv;
+    cuda_uninitialized_reduce_kernel<E::nt, E::vt><<<B, E::nt, 0, p.stream()>>>(input, count, res, op, buf);
 
-  cuda_uninitialized_reduce_kernel<E::nt, E:: vt><<<B, E::nt, 0, p.stream()>>>(
-    input, count, res, op, buf
-  );
-
-  if(B > 1) {
-    cuda_uninitialized_reduce_loop(p, buf, B, res, op, buf+B);
-  }
+    if (B > 1) {
+        cuda_uninitialized_reduce_loop(p, buf, B, res, op, buf + B);
+    }
 }
 
-}  // namespace tf::detail ----------------------------------------------------
+}  // namespace tf::detail
 
 namespace tf {
 
 // Function: reduce_bufsz
-template <unsigned NT, unsigned VT>  
-template <typename T>
+template<unsigned NT, unsigned VT>
+template<typename T>
 unsigned cudaExecutionPolicy<NT, VT>::reduce_bufsz(unsigned count) {
-  unsigned B = num_blocks(count);
-  unsigned n = 0;
-  while(B > 1) {
-    n += B;
-    B = num_blocks(B);
-  }
-  return n*sizeof(T);
+    unsigned B = num_blocks(count);
+    unsigned n = 0;
+    while (B > 1) {
+        n += B;
+        B = num_blocks(B);
+    }
+    return n * sizeof(T);
 }
 
 // ----------------------------------------------------------------------------
@@ -249,15 +218,13 @@ while (first != last) {
 }
 @endcode
  */
-template <typename P, typename I, typename T, typename O>
-void cuda_reduce(
-  P&& p, I first, I last, T* res, O op, void* buf
-) {
-  unsigned count = std::distance(first, last);
-  if(count == 0) {
-    return;
-  }
-  detail::cuda_reduce_loop(p, first, count, res, op, buf);
+template<typename P, typename I, typename T, typename O>
+void cuda_reduce(P&& p, I first, I last, T* res, O op, void* buf) {
+    unsigned count = std::distance(first, last);
+    if (count == 0) {
+        return;
+    }
+    detail::cuda_reduce_loop(p, first, count, res, op, buf);
 }
 
 // ----------------------------------------------------------------------------
@@ -290,15 +257,13 @@ while (first != last) {
 }
 @endcode
 */
-template <typename P, typename I, typename T, typename O>
-void cuda_uninitialized_reduce(
-  P&& p, I first, I last, T* res, O op, void* buf
-) {
-  unsigned count = std::distance(first, last);
-  if(count == 0) {
-    return;
-  }
-  detail::cuda_uninitialized_reduce_loop(p, first, count, res, op, buf);
+template<typename P, typename I, typename T, typename O>
+void cuda_uninitialized_reduce(P&& p, I first, I last, T* res, O op, void* buf) {
+    unsigned count = std::distance(first, last);
+    if (count == 0) {
+        return;
+    }
+    detail::cuda_uninitialized_reduce_loop(p, first, count, res, op, buf);
 }
 
 // ----------------------------------------------------------------------------
@@ -332,23 +297,15 @@ while (first != last) {
 @endcode
 */
 template<typename P, typename I, typename T, typename O, typename U>
-void cuda_transform_reduce(
-  P&& p, I first, I last, T* res, O bop, U uop, void* buf
-) {
+void cuda_transform_reduce(P&& p, I first, I last, T* res, O bop, U uop, void* buf) {
+    unsigned count = std::distance(first, last);
 
-  unsigned count = std::distance(first, last);
+    if (count == 0) {
+        return;
+    }
 
-  if(count == 0) {
-    return;
-  }
-
-  // reduction loop
-  detail::cuda_reduce_loop(p,
-    cuda_make_load_iterator<T>([=]__device__(auto i){
-      return uop(*(first+i));
-    }),
-    count, res, bop, buf
-  );
+    // reduction loop
+    detail::cuda_reduce_loop(p, cuda_make_load_iterator<T>([=] __device__(auto i) { return uop(*(first + i)); }), count, res, bop, buf);
 }
 
 // ----------------------------------------------------------------------------
@@ -384,20 +341,16 @@ while (first != last) {
 @endcode
 */
 template<typename P, typename I, typename T, typename O, typename U>
-void cuda_uninitialized_transform_reduce(
-  P&& p, I first, I last, T* res, O bop, U uop, void* buf
-) {
+void cuda_uninitialized_transform_reduce(P&& p, I first, I last, T* res, O bop, U uop, void* buf) {
+    unsigned count = std::distance(first, last);
 
-  unsigned count = std::distance(first, last);
+    if (count == 0) {
+        return;
+    }
 
-  if(count == 0) {
-    return;
-  }
-
-  detail::cuda_uninitialized_reduce_loop(p,
-    cuda_make_load_iterator<T>([=]__device__(auto i){ return uop(*(first+i)); }),
-    count, res, bop, buf
-  );
+    detail::cuda_uninitialized_reduce_loop(
+        p, cuda_make_load_iterator<T>([=] __device__(auto i) { return uop(*(first + i)); }), count, res, bop, buf
+    );
 }
 
 // ----------------------------------------------------------------------------
@@ -456,5 +409,4 @@ void cuda_uninitialized_transform_reduce(
 //}
 
 
-}  // end of namespace tf -----------------------------------------------------
-
+}  // namespace tf
